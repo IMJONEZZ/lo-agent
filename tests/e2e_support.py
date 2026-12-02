@@ -375,8 +375,8 @@ def scripted_chat(scenario: Scenario, tmp_path=None):
         return _skip_probe(recover)
 
     if name == "codemode-crash-loop-breaker":
-        # A model that never learns: identical broken import every turn. The
-        # loop's tool-error budget must cut it off, visibly.
+        # A model that never learns: identical broken import every turn. lo must
+        # cut it off, visibly (the doom-loop guard: blocked imports are nudges).
         return _skip_probe(lambda body: _run_code_call(_BAD_IMPORT_CODE))
 
     if name in ("permission-allow", "permission-deny"):

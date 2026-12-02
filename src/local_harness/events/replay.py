@@ -86,3 +86,17 @@ async def replay_run(log: EventLog, run_id: str, client: OpenAICompatClient) -> 
     report.original_hash = transcript_hash(originals)
     report.replay_hash = transcript_hash(replays)
     return report
+
+
+async def busy_slots(client: OpenAICompatClient) -> int | None:
+    """How many of a llama.cpp server's slots are processing right now, or None if the
+    server doesn't say. Replay only matches when nothing else is running: llama.cpp
+    batches concurrent requests together, which changes the numbers."""
+    try:
+        r = await client.get("/slots")
+        if r.status_code != 200:
+            return None
+        slots = r.json()
+        return sum(1 for s in slots if isinstance(s, dict) and s.get("is_processing"))
+    except Exception:  # noqa: BLE001 — a missing or odd /slots just means "unknown"
+        return None

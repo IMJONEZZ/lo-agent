@@ -357,8 +357,14 @@ async def cmd_resume(args) -> None:
 
 
 async def cmd_replay(args) -> None:
+    from ..events.replay import busy_slots
+
     async with await _client(args) as client:
         log = EventLog(args.db)
+        busy = await busy_slots(client)
+        if busy:
+            print(f"warning: the server is working on {busy} other request(s). It batches "
+                  "them with the replay, which changes the numbers, so it may not match.")
         report = await replay_run(log, args.run_id, client)
         print(report.summary())
         raise SystemExit(0 if report.identical else 2)

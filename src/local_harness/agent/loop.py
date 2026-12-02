@@ -39,6 +39,7 @@ from ..signals.policies import Action, StepPolicy
 from .compaction import NUDGE_NAME, compact, estimate_tokens, summarize_and_compact
 from .codemode import RUN_CODE_NAME
 from .tools import TOOL_SEARCH_NAME, ToolRegistry, tool_search_schema
+from .codemode import UNAVAILABLE_PREFIX
 
 # Above this many exposed tools, defer the deferrable (MCP/UTCP) ones behind
 # tool_search instead of sending all their schemas on every request.
@@ -265,6 +266,10 @@ class Agent:
         self.final_step_note = FINAL_STEP_NOTE  # sent before a turn's last budgeted call
         self.policy = policy
         self.guardrails_factory = guardrails_factory
+        # The agent's own route to lo's grammar features: generate_constrained.
+        from .constrained import CONSTRAINED_TOOL_NAME, constrained_tool
+        if self.tools.get(CONSTRAINED_TOOL_NAME) is None:
+            self.tools.register(constrained_tool(client, lambda: self.caps, seed=base_seed))
         # Auto-compaction trigger. An explicit context_budget wins; otherwise lock
         # it at `compact_fraction` (default 0.85) of the model's probed context
         # window — so the harness self-tunes the compaction point to whatever box
@@ -306,7 +311,9 @@ class Agent:
                 return await self.client.chat_body_stream(b, self.on_token)
             return await self.client.chat_body(b)
 
-        picky = ("logprobs", "top_logprobs", "seed")
+        # cache_prompt (sent to llama.cpp-family servers for exact replay) is dropped with
+        # the rest: a server labelled llama.cpp-family that rejects it still gets its turn.
+        picky = ("logprobs", "top_logprobs", "seed", "cache_prompt")
         if self._degraded:  # already learned this server is picky — don't re-send the bad body
             body = {k: v for k, v in body.items() if k not in picky}
         try:
@@ -317,7 +324,7 @@ class Agent:
                 raise
             if not self._degraded:
                 self._degraded = True
-                self._notice("server rejected logprobs/seed — retrying without them; "
+                self._notice("server rejected logprobs/seed/cache_prompt — retrying without them; "
                              "confidence overlay and bit-exact replay are off for this server.")
             return await _do(stripped)
 
@@ -356,7 +363,13 @@ class Agent:
         if self.self_knowledge:
             content = f"{content}\n\n{harness_system_block(self.caps)}"
         if self.code_mode:
-            content = f"{content}\n\n{CODE_MODE_SYSTEM_NOTE}"
+            from .codemode import code_mode_access
+            schemas = self.tools.schemas()
+            if self.exposed_tools is not None:
+                schemas = [s for s in schemas if s["function"]["name"] in self.exposed_tools]
+            exposed = {s["function"]["name"] for s in schemas}
+            content = (f"{content}\n\n{CODE_MODE_SYSTEM_NOTE}\n\n"
+                       f"{code_mode_access(self.tools, exposed)}")
         if self.notebook is not None:
             block = self.notebook.system_block()
             if block:
@@ -535,11 +548,23 @@ class Agent:
                 messages.append(message)
                 conf = self._call_confidence(response)
                 had_errors = False
+                nudged = False
                 for tc in result.tool_calls:
                     tool_msg = await self._execute_tool(run_id, tc, confidence=conf)
-                    had_errors = had_errors or (tool_msg.content or "").startswith("error:")
+                    content = tool_msg.content or ""
+                    if content.startswith(UNAVAILABLE_PREFIX):
+                        # The model used something code mode doesn't have: a nudge
+                        # (logged, with its own cap), not a failed block.
+                        nudged = True
+                        self.log.append(run_id, GUARDRAIL, {
+                            "call_index": call_index - 1, "action": "nudge",
+                            "kind": "code_mode_unavailable", "rescued": False,
+                            "reason": content.splitlines()[0][len(UNAVAILABLE_PREFIX):].strip()})
+                    else:
+                        had_errors = had_errors or content.startswith("error:")
                     messages.append(tool_msg)
-                fatal = guardrails.record([tc.name for tc in result.tool_calls], had_errors)
+                fatal = guardrails.record([tc.name for tc in result.tool_calls], had_errors,
+                                          nudged=nudged)
                 if fatal:
                     self.log.append(run_id, RUN_FAILED, {"error": f"guardrails: {fatal}"})
                     return AgentResult(run_id, "", call_index, "fatal")
@@ -648,6 +673,14 @@ class Agent:
             messages=messages, sampling=sampling, tools=self._tool_schemas()
         )
         body = request.to_body(self.model or self.client.model)
+        if self.caps.server in ("llama.cpp", "lmstudio"):
+            # Exact replay: llama.cpp reuses its prompt cache across requests, so how
+            # much of a prompt is recomputed, and in what chunks, depends on what the
+            # server did before, and the small numeric differences tip near-ties.
+            # Every recorded call recomputes its whole prompt instead, and its replay
+            # (which re-sends this body) is computed the same way.
+            body["cache_prompt"] = False
+        sent = body  # what goes over the wire is what gets logged (and replayed)
         if self.on_token is not None:
             self.on_token("start", "")
             # The `logprobs + tools + stream` combo is the single least-portable
@@ -669,8 +702,12 @@ class Agent:
                     response = await self._send(body, stream=False)    # recover logprobs
                 else:
                     response = await self._send(stream_body, stream=True)
+                    sent = stream_body
         else:
             response = await self._send(body, stream=False)
+        if self._degraded:  # _send dropped these for a picky server
+            sent = {k: v for k, v in sent.items()
+                    if k not in ("logprobs", "top_logprobs", "seed", "cache_prompt")}
 
         signals = StepSignals.from_logprobs(
             response.logprobs or [], post_sampling=self._post_sampling
@@ -681,7 +718,7 @@ class Agent:
             {
                 "call_index": call_index,
                 "seed": sampling.seed,
-                "request_body": body,
+                "request_body": sent,
                 "response": response.raw,
                 "timing_ms": response.timing_ms,
                 "logprob_summary": signals.to_dict() if signals else None,

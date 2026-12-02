@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 from local_harness.agent.codemode import (
-    CodeMode, RUN_CODE_NAME, api_reference, run_code_schema,
+    CodeMode, RUN_CODE_NAME, UNAVAILABLE_PREFIX, api_reference, run_code_schema,
 )
 from local_harness.agent.loop import Agent
 from local_harness.agent.tools import ToolRegistry, builtin_tools
@@ -62,18 +62,19 @@ async def test_code_mode_positional_multi_arg_tool(tmp_path):
 
 async def test_code_mode_restricts_namespace():
     cm = CodeMode(_reg())
-    assert "error" in await cm.run("import os\nreturn os.listdir('/')")
-    assert "error" in await cm.run("return open('/etc/passwd').read()")
+    assert (await cm.run("import os\nreturn os.listdir('/')")).startswith(UNAVAILABLE_PREFIX)
+    assert (await cm.run("return open('/etc/passwd').read()")).startswith(UNAVAILABLE_PREFIX)
 
 
 async def test_code_mode_import_error_teaches_the_tools_api():
     # The real-session failure mode: a model writes `import os`, gets an opaque
-    # ImportError, and retries the identical code forever. The error must (a)
-    # start with "error:" so the loop's tool-error budget counts it, (b) point
-    # at the tools API, and (c) not leak harness-internal traceback frames.
+    # ImportError, and retries the identical code forever. The reply must (a)
+    # start with the nudge prefix, so the loop treats it as a nudge rather than a
+    # failed block (it has its own cap), (b) point at the tools API, and (c) not
+    # leak harness-internal traceback frames.
     cm = CodeMode(_reg())
     out = await cm.run("import os\nreturn os.getcwd()")
-    assert out.startswith("error:")
+    assert out.startswith(UNAVAILABLE_PREFIX)
     assert "tools.list_dir" in out and "tools.read_file" in out
     assert "codemode.py" not in out  # the model sees ITS code, not our plumbing
 
@@ -94,7 +95,7 @@ async def test_code_mode_io_imports_stay_blocked():
     cm = CodeMode(_reg())
     for mod in ("os", "subprocess", "pathlib", "socket", "shutil", "sys"):
         out = await cm.run(f"import {mod}\nreturn 1")
-        assert out.startswith("error:") and "isn't available in code mode" in out
+        assert out.startswith(UNAVAILABLE_PREFIX) and "isn't available in code mode" in out
 
 
 async def test_code_mode_enforces_exposed_tools():

@@ -71,7 +71,7 @@ class Permissions:
 def default_permissions(approver: Approver | None = None) -> Permissions:
     return Permissions(
         allow=["read_file", "list_dir", "calculator", "grep", "glob",
-               "session_search", "memory"],
+               "session_search", "memory", "generate_constrained"],
         default="ask",
         approver=approver,
     )

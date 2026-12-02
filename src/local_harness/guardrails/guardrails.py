@@ -44,6 +44,7 @@ class Guardrails:
         rescue_enabled: bool = True,
         max_retries: int = 3,
         max_tool_errors: int = 2,
+        max_unavailable: int = 5,
         max_premature_attempts: int = 3,
         max_repeats: int = 3,
         max_loop: int = 6,
@@ -51,7 +52,7 @@ class Guardrails:
         self.validator = ResponseValidator(tool_names, rescue_enabled=rescue_enabled)
         self.steps = StepEnforcer(required_steps, terminal_tools, prerequisites,
                                   max_premature_attempts)
-        self.errors = ErrorTracker(max_retries, max_tool_errors)
+        self.errors = ErrorTracker(max_retries, max_tool_errors, max_unavailable)
         self.loops = LoopDetector(max_repeats=max_repeats, hard_cap=max_loop)
 
     def check(self, message: Message) -> CheckResult:
@@ -105,10 +106,25 @@ class Guardrails:
         return CheckResult("execute", tool_calls=validation.tool_calls,
                            rescued=validation.rescued)
 
-    def record(self, executed_tools: list[str], had_errors: bool) -> str | None:
+    def record(self, executed_tools: list[str], had_errors: bool,
+               nudged: bool = False) -> str | None:
         """Record a completed tool batch. Returns a fatal reason if the tool
-        error budget is exhausted, else None."""
+        error budget is exhausted, else None.
+
+        A nudged batch (code mode refused something it doesn't have, such as
+        `import os`) neither counts against the tool-error budget nor resets it;
+        it has its own cap of consecutive nudged batches instead."""
         self.steps.record(executed_tools)
+        if nudged and not had_errors:
+            self.errors.record_unavailable()
+            if self.errors.unavailable_exhausted:
+                return (
+                    f"code-mode nudges exhausted after "
+                    f"{self.errors.consecutive_unavailable} consecutive blocks that used "
+                    f"something code mode doesn't have"
+                )
+            return None
+        self.errors.reset_unavailable()
         if had_errors:
             self.errors.record_tool_error()
             if self.errors.tool_errors_exhausted:

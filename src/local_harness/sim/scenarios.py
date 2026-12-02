@@ -360,14 +360,15 @@ _register(
 _register(
     Scenario(
         "codemode-crash-loop-breaker",
-        description="A model that NEVER stops writing broken imports is cut off by the "
-        "tool-error budget with an on-screen reason — not an infinite retry loop.",
+        description="A model that NEVER stops writing broken imports is cut off with an "
+        "on-screen reason — not an infinite retry loop. A blocked import is a nudge, not a "
+        "failed block, so for this identical-import model it's the doom-loop guard that stops it.",
         needs={"mock-only"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
             Step("List the files in this project." + ENTER,
-                 marker="tool error budget exhausted", timeout=45.0,
-                 label="budget stops the loop"),
+                 marker="doom loop", timeout=45.0,
+                 label="the doom-loop guard stops the loop"),
         ],
     )
 )

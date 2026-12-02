@@ -175,8 +175,10 @@ async def test_codemode_import_recovery(sim_env):
 
 
 async def test_codemode_crash_loop_breaker(sim_env):
-    """A model that never self-corrects gets cut off by the tool-error budget
-    with the reason on screen — bounded failure, not an infinite loop."""
+    """A model that never self-corrects is still cut off, with the reason on screen —
+    bounded failure, not an infinite loop. A blocked import is a nudge, not a failed
+    block, so it's the doom-loop guard that stops this identical-import model, within
+    the nudge cap."""
     from local_harness.events.log import TOOL_CALL
 
     _, _, db = await play("codemode-crash-loop-breaker", sim_env)
@@ -187,7 +189,7 @@ async def test_codemode_crash_loop_breaker(sim_env):
         1 for e in log.events(run.run_id, type=TOOL_CALL)
         if e.payload.get("name") == "run_code"
     )
-    assert n_attempts <= 3  # budget of 2 + the batch that trips it
+    assert n_attempts <= 6  # the nudge cap (5) + the block that trips it
 
 
 async def test_history_filter_and_rename(sim_env):

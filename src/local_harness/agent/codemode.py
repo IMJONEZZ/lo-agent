@@ -34,8 +34,25 @@ _SAFE_MODULES = {
     name: __import__(name)
     for name in ("json", "re", "math", "statistics", "collections", "itertools",
                  "functools", "textwrap", "datetime", "random", "string",
-                 "difflib", "asyncio")
+                 "difflib", "asyncio", "csv")
 }
+
+# Imported lazily by an allowed module, so the guard has to let them through,
+# but never advertised: datetime.strptime imports _strptime on first use.
+_INTERNAL_MODULES = {name: __import__(name) for name in ("_strptime",)}
+
+# A run_code result that starts with this is a nudge, not a failure: the model used
+# something code mode doesn't have (an import, open, exec, ...). The loop logs it as
+# a guardrail nudge and keeps it out of the tool-error budget (it has its own cap).
+UNAVAILABLE_PREFIX = "not available in code mode:"
+
+
+class CodeModeUnavailable(ImportError):
+    """The model's code used something code mode doesn't provide."""
+
+
+def importable_modules() -> list[str]:
+    return sorted(_SAFE_MODULES)
 
 
 def _safe_import(name, *args, **kwargs):
@@ -43,15 +60,36 @@ def _safe_import(name, *args, **kwargs):
     error that TEACHES (the real failure mode is a model retrying `import os`
     forever against an opaque 'ImportError: __import__ not found')."""
     root = name.partition(".")[0]
-    if root not in _SAFE_MODULES:
-        raise ImportError(
+    if root not in _SAFE_MODULES and root not in _INTERNAL_MODULES:
+        raise CodeModeUnavailable(
             f"import {root!r} isn't available in code mode. Files, shell, and "
             f"network go through the tools API instead — e.g. "
             f"`await tools.list_dir('.')`, `await tools.read_file(path)`, "
             f"`await tools.bash(command)`. "
-            f"Importable here: {', '.join(sorted(_SAFE_MODULES))}."
+            f"Importable here: {', '.join(importable_modules())}."
         )
     return __import__(name, *args, **kwargs)
+
+
+def _unavailable(name: str, hint: str):
+    def stub(*args, **kwargs):
+        raise CodeModeUnavailable(f"{name}() isn't available in code mode. {hint}")
+    return stub
+
+
+_UNAVAILABLE_BUILTINS = {
+    "open": _unavailable("open", "Read a file with `await tools.read_file(path)` and write one "
+                                 "with `await tools.write_file(path, content)`."),
+    "exec": _unavailable("exec", "Write the code straight into this block, or save it with "
+                                 "`await tools.write_file(path, code)` and run it with "
+                                 "`await tools.bash('python3 ' + path)`."),
+    "eval": _unavailable("eval", "Write the expression straight into this block, or use "
+                                 "`await tools.calculator(expression)` for arithmetic."),
+    "compile": _unavailable("compile", "Write the code straight into this block, or run a script "
+                                       "with `await tools.bash(command)`."),
+    "input": _unavailable("input", "There's no one to answer in code mode; work from the task "
+                                   "and the files."),
+}
 
 
 # Builtins the model's code may use — no open/eval/exec/compile; imports are
@@ -71,6 +109,23 @@ _SAFE_BUILTINS = {
     if (k in __builtins__ if isinstance(__builtins__, dict) else hasattr(__builtins__, k))
 }
 _SAFE_BUILTINS["__import__"] = _safe_import
+_SAFE_BUILTINS.update(_UNAVAILABLE_BUILTINS)
+
+
+def code_mode_access(registry: ToolRegistry, exposed: set[str] | None) -> str:
+    """What the model can and can't use inside run_code, for the system prompt: local
+    models weight the system prompt far more than a tool description, and without this
+    they reach for `import os` first and learn the rules one failed block at a time."""
+    return (
+        "What you have access to inside run_code:\n"
+        "- These tools, and nothing else, for anything outside plain Python "
+        "(await every call):\n" + api_reference(registry, exposed) + "\n"
+        "- These modules, and no others: " + ", ".join(importable_modules()) + ".\n"
+        "- Not available: os, sys, pathlib, glob, shutil, subprocess, io, open(), exec(), "
+        "eval() and any other import. Use the tools instead: tools.list_dir or tools.glob "
+        "to find files, tools.read_file to read one, tools.write_file, tools.edit_file or "
+        "tools.apply_patch to change one, and tools.bash to run a command, such as the tests."
+    )
 
 
 def api_reference(registry: ToolRegistry, exposed: set[str] | None) -> str:
@@ -102,9 +157,8 @@ def run_code_schema(reference: str) -> dict[str, Any]:
                 "chain as many as you like in one block; "
                 "`print(...)` for logs; end with `return <value>` to report the result. "
                 "Namespaced tools: `await tools.ns.name(...)` or `await call(\"ns.name\", ...)`. "
-                "Pure-Python imports are available (json, re, math, collections, "
-                "itertools, functools, textwrap, datetime, statistics, random, "
-                "string, difflib); everything with I/O (os, subprocess, open, "
+                f"Pure-Python imports are available ({', '.join(importable_modules())}); "
+                "everything with I/O (os, subprocess, open, "
                 "pathlib, requests, …) is NOT importable — use the tools for "
                 "files, shell, and network."),
             "parameters": {
@@ -241,6 +295,11 @@ class CodeMode:
                 result = await asyncio.wait_for(g["__codemode__"](), self.timeout)
         except asyncio.TimeoutError:
             return f"error: code timed out after {self.timeout}s\n{_format(None, buf.getvalue())}"
+        except CodeModeUnavailable as e:
+            # Not a failure of the model's logic: it reached for something code mode
+            # doesn't have. Say so and point at the tools; the loop treats it as a nudge.
+            return (f"{UNAVAILABLE_PREFIX} {e}\nThe block stopped at that line.\n"
+                    f"{_format(None, buf.getvalue())}").strip()
         except Exception:
             # "error:" prefix — the loop's tool-error budget keys on it, so a
             # model stuck in a crash loop gets stopped instead of spinning.

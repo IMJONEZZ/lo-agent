@@ -5,11 +5,16 @@ from __future__ import annotations
 
 
 class ErrorTracker:
-    def __init__(self, max_retries: int = 3, max_tool_errors: int = 2):
+    def __init__(self, max_retries: int = 3, max_tool_errors: int = 2,
+                 max_unavailable: int = 5):
         self.max_retries = max_retries
         self.max_tool_errors = max_tool_errors
         self.consecutive_retries = 0
         self.consecutive_tool_errors = 0
+        # code mode's "not available" nudges: their own count and cap, outside the
+        # tool-error budget (see Guardrails.record)
+        self.max_unavailable = max_unavailable
+        self.consecutive_unavailable = 0
 
     def record_retry(self) -> None:
         self.consecutive_retries += 1
@@ -31,3 +36,13 @@ class ErrorTracker:
     @property
     def tool_errors_exhausted(self) -> bool:
         return self.consecutive_tool_errors > self.max_tool_errors
+
+    def record_unavailable(self) -> None:
+        self.consecutive_unavailable += 1
+
+    def reset_unavailable(self) -> None:
+        self.consecutive_unavailable = 0
+
+    @property
+    def unavailable_exhausted(self) -> bool:
+        return self.consecutive_unavailable > self.max_unavailable
