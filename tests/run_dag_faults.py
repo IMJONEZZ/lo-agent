@@ -55,6 +55,61 @@ FAULTS = {
 }
 
 
+# These are nine more randomly-picked faults on Nov 28, 2026 from the 1847 mutants mutmut made out
+# of the agent loop and guardrails. I shuffled them with random seed 20261128 and took the first 9
+# who got a line change on a unique line in the file, so it can be checked with a find and replace
+# (easy machine-checkable test). If I had picked faults by hand, I'd pick ones I already knew the
+# DAGs would catch, maybe without realizing it.
+SAMPLED_FAULTS = {
+    'F6-execute-tool-name-key': (
+        'agent/loop.py',
+        '        {"tool_call_id": tc.id, "name": tc.name, "arguments": tc.arguments, "result": result},\n',
+        '        {"tool_call_id": tc.id, "XXnameXX": tc.name, "arguments": tc.arguments, "result": result},\n',
+        "the tool-call event records the tool's name under the wrong key (mutant xǁAgentǁ_execute_tool__mutmut_36)"),
+    'F7-loop-fingerprint-none': (
+        'guardrails/loops.py',
+        '        fp = self._fingerprint(tc)\n',
+        '        fp = self._fingerprint(None)\n',
+        'the doom-loop detector fingerprints nothing instead of the call (mutant xǁLoopDetectorǁinspect__mutmut_3)'),
+    'F8-prerequisite-nudge-id': (
+        'guardrails/steps.py',
+        '                role="tool", kind="prerequisite", tool_call_id=tc.id,\n',
+        '                role="tool", kind="prerequisite", tool_call_id=None,\n',
+        'a prerequisite nudge loses the id of the call it answers (mutant xǁStepEnforcerǁcheck_tools__mutmut_33)'),
+    'F9-budget-result-args': (
+        'agent/loop.py',
+        '        return AgentResult(run_id, "", call_index, "max_steps")\n',
+        '        return AgentResult("", call_index, "max_steps")\n',
+        'the step-budget stop builds its result with an argument missing (mutant xǁAgentǁ_loop__mutmut_259)'),
+    'F10-budget-result-status': (
+        'agent/loop.py',
+        '        return AgentResult(run_id, "", call_index, "max_steps")\n',
+        '        return AgentResult(run_id, "", call_index, "XXmax_stepsXX")\n',
+        'the step-budget stop reports the wrong status (mutant xǁAgentǁ_loop__mutmut_264)'),
+    'F11-resume-reply-unmatched': (
+        'agent/loop.py',
+        '                        content = n["content"] if tc.id == n.get("tool_call_id") else \\\n',
+        '                        content = n["content"] if (tc.id == n.get("tool_call_id")) and False else \\\n',
+        'on resume, a tool reply is never matched to its call (mutant xǁAgentǁ_reconstruct__mutmut_143)'),
+    'F12-resume-pending-pop': (
+        'agent/loop.py',
+        '            pending.pop(p["tool_call_id"], None)\n',
+        '            pending.pop(None)\n',
+        'on resume, a tool call is never cleared from the pending list (mutant xǁAgentǁ_reconstruct__mutmut_98)'),
+    'F13-guardrail-end-no-error': (
+        'agent/loop.py',
+        '                self.log.append(run_id, RUN_FAILED, {"error": f"guardrails: {fatal}"})\n',
+        '                self.log.append(run_id, RUN_FAILED, None)\n',
+        'a guardrail stop logs its end event with no error (mutant xǁAgentǁ_loop__mutmut_228)'),
+    'F14-budget-result-count': (
+        'agent/loop.py',
+        '        return AgentResult(run_id, "", call_index, "max_steps")\n',
+        '        return AgentResult(run_id, "", None, "max_steps")\n',
+        'the step-budget stop loses its call count (mutant xǁAgentǁ_loop__mutmut_257)'),
+}
+FAULTS.update(SAMPLED_FAULTS)
+
+
 def run_fault(name: str, work: Path) -> tuple[int, int, list[tuple[str, str]]]:
     rel, old, new, _ = FAULTS[name]
     copy = work / name
