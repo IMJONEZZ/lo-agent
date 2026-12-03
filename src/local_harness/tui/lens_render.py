@@ -17,10 +17,10 @@ from . import render as R
 # rank → shade: how far a token is from the top of the distribution. Low rank
 # (near the model's actual belief) = bright/solid; high rank = dim.
 _BANDS = [
-    (0, "█", "bold "),      # top-1
-    (3, "▓", "bold "),      # top few
-    (20, "▒", ""),          # workspace band
-    (200, "░", "dim "),     # runner-up hypotheses
+    (0, "█", "bold "),  # top-1
+    (3, "▓", "bold "),  # top few
+    (20, "▒", ""),  # workspace band
+    (200, "░", "dim "),  # runner-up hypotheses
 ]
 
 
@@ -40,13 +40,13 @@ def lens_grid(
     *,
     pieces: list[str],
     layers: list[int],
-    top_ids,          # np [T, L, K] int
-    final_ids,        # np [T] int — the model's own top-1 (last layer col)
-    changed=None,     # optional set[(pos)] where intervention flipped top-1
-    cursor: tuple[int, int] = (0, 0),   # (pos_index, layer_index)
+    top_ids,  # np [T, L, K] int
+    final_ids,  # np [T] int — the model's own top-1 (last layer col)
+    changed=None,  # optional set[(pos)] where intervention flipped top-1
+    cursor: tuple[int, int] = (0, 0),  # (pos_index, layer_index)
     vocab=None,
     max_rows: int = 40,
-    boundary=None,    # int or list[int]: indices where prompt|answer|gen change
+    boundary=None,  # int or list[int]: indices where prompt|answer|gen change
     actual_ids=None,  # np [T] int: the token that ACTUALLY followed each pos
 ) -> RenderableType:
     """The position×layer heatmap: each cell = lens top-1 token colored by rank.
@@ -58,13 +58,16 @@ def lens_grid(
     top-1. The cursor cell is highlighted; ``changed`` positions get ⚠.
     """
     T = len(pieces)
-    bounds = set(boundary) if isinstance(boundary, (list, tuple, set)) else (
-        {boundary} if boundary is not None else set())
+    bounds = (
+        set(boundary)
+        if isinstance(boundary, (list, tuple, set))
+        else ({boundary} if boundary is not None else set())
+    )
     lo = max(0, min(cursor[0] - max_rows // 2, T - max_rows)) if T > max_rows else 0
     hi = min(T, lo + max_rows)
 
     table = Table.grid(padding=(0, 1))
-    table.add_column(justify="right")   # position + token
+    table.add_column(justify="right")  # position + token
     for _ in layers:
         table.add_column(justify="left")
     # header row
@@ -88,17 +91,19 @@ def lens_grid(
         label.append(f"{mark}{pos:>3} ", style=(R.C_TOOL if pos in changed else R.C_DIM))
         # ≈: the transcript token here is NOT the model's final-layer top-1 —
         # sampling picked a runner-up, so the J-space "wanted" something else.
-        sampled_off = (actual_ids is not None and pos < T - 1
-                       and int(actual_ids[pos]) != int(final_ids[pos]))
-        label.append("≈" if sampled_off else " ",
-                     style=R.C_SAKURA if sampled_off else R.C_DIM)
-        label.append((tok[:10]).ljust(10),
-                     style=("bold " + R.C_OK if pos == cursor[0] else R.C_DIM))
+        sampled_off = (
+            actual_ids is not None and pos < T - 1 and int(actual_ids[pos]) != int(final_ids[pos])
+        )
+        label.append("≈" if sampled_off else " ", style=R.C_SAKURA if sampled_off else R.C_DIM)
+        label.append(
+            (tok[:10]).ljust(10), style=("bold " + R.C_OK if pos == cursor[0] else R.C_DIM)
+        )
         cells = [label]
         # ground truth for "did this cell call it": the actual next token when
         # we have the transcript, else the model's own final-layer top-1
-        truth = (int(actual_ids[pos]) if actual_ids is not None and pos < T - 1
-                 else int(final_ids[pos]))
+        truth = (
+            int(actual_ids[pos]) if actual_ids is not None and pos < T - 1 else int(final_ids[pos])
+        )
         for li, _ in enumerate(layers):
             tid = int(top_ids[pos, li, 0])
             piece = _piece(vocab, tid)[:8] if vocab is not None else str(tid)
@@ -110,10 +115,15 @@ def lens_grid(
         table.add_row(*cells)
 
     title = Text("J-Lens · ", style="bold " + R.C_GOLD)
-    title.append("position × layer — cell = top-1 token; solid = "
-                 + ("matches the actual output; ≈ sampled ≠ greedy"
-                    if actual_ids is not None else "matches output"),
-                 style=R.C_DIM)
+    title.append(
+        "position × layer — cell = top-1 token; solid = "
+        + (
+            "matches the actual output; ≈ sampled ≠ greedy"
+            if actual_ids is not None
+            else "matches output"
+        ),
+        style=R.C_DIM,
+    )
     return Panel(table, title=title, border_style=R.B_JADE if hasattr(R, "B_JADE") else R.C_OK)
 
 
@@ -138,6 +148,7 @@ def pins_panel(pins: list[dict]) -> RenderableType:
         ranks = pin["ranks"]  # list[int], per readout layer at the final pos
         # map rank (0=best) to sparkline height (best=tall) on a log scale
         import math
+
         heights = []
         for r in ranks:
             lg = math.log10(max(1, r + 1))
@@ -177,7 +188,9 @@ def interventions_panel(specs: list[dict], mode: str, vocab=None) -> RenderableT
         g = glyph.get(sp["type"], "•")
         lr = sp.get("layers") or ["all"]
         if sp["type"] == "swap":
-            desc = f"{sp.get('piece_a', sp.get('token_a'))!r}⇄{sp.get('piece_b', sp.get('token_b'))!r}"
+            desc = (
+                f"{sp.get('piece_a', sp.get('token_a'))!r}⇄{sp.get('piece_b', sp.get('token_b'))!r}"
+            )
         else:
             desc = f"{sp.get('piece', sp.get('token_id'))!r}"
             if sp["type"] == "steer":
@@ -188,13 +201,19 @@ def interventions_panel(specs: list[dict], mode: str, vocab=None) -> RenderableT
 
 _HELP_ROWS = [
     ("what am I looking at?", None),
-    ("", "Each column is a layer, each row a token of the turn. A cell shows what "
-         "the model's residual stream 'means' at that layer — the tokens it would "
-         "decode to if you read it out there. Watch a concept sharpen left→right."),
-    ("", "Dim dividers separate your prompt, the model's actual answer (teacher-"
-         "forced back through the lens), and any lens-generated continuation. "
-         "Solid cells match what the model actually said next; a ≈ on a row means "
-         "sampling picked that token over the model's own final-layer top-1."),
+    (
+        "",
+        "Each column is a layer, each row a token of the turn. A cell shows what "
+        "the model's residual stream 'means' at that layer — the tokens it would "
+        "decode to if you read it out there. Watch a concept sharpen left→right.",
+    ),
+    (
+        "",
+        "Dim dividers separate your prompt, the model's actual answer (teacher-"
+        "forced back through the lens), and any lens-generated continuation. "
+        "Solid cells match what the model actually said next; a ≈ on a row means "
+        "sampling picked that token over the model's own final-layer top-1.",
+    ),
     ("moving around", None),
     ("↑ ↓ ← →", "move the cursor; the readout below follows the selected cell"),
     ("d", "decompose the selected cell into contributing directions"),
@@ -212,8 +231,10 @@ _HELP_ROWS = [
     ("V", "push these interventions to the chat — steers your NEXT real turn"),
     ("c", "clear interventions (also clears any pushed to the chat)"),
     ("", None),
-    ("? / esc", "toggle this help / close the lens (esc first cancels a slice "
-                "that is still computing)"),
+    (
+        "? / esc",
+        "toggle this help / close the lens (esc first cancels a slice " "that is still computing)",
+    ),
 ]
 
 
@@ -246,8 +267,7 @@ def _wrap(s: str, width: int) -> list[str]:
     return out
 
 
-def turn_line(prompt: str | None, *, n_forced: int = 0, n_gen: int = 0,
-              width: int = 150) -> Text:
+def turn_line(prompt: str | None, *, n_forced: int = 0, n_gen: int = 0, width: int = 150) -> Text:
     """One always-visible line naming the analyzed text: the prompt (truncated;
     `e` shows/edits the full text) and what follows it in the grid."""
     t = Text()
@@ -297,8 +317,17 @@ def empty_state(reason: str) -> RenderableType:
     return Panel(t, border_style=R.C_GOLD, expand=False)
 
 
-def lens_screen(*, header: str, grid, readout=None, pins=None, decompose=None,
-                interventions=None, hint: str = "", turn=None) -> RenderableType:
+def lens_screen(
+    *,
+    header: str,
+    grid,
+    readout=None,
+    pins=None,
+    decompose=None,
+    interventions=None,
+    hint: str = "",
+    turn=None,
+) -> RenderableType:
     """Compose the full lens tab."""
     blocks: list[RenderableType] = [Text(header, style="bold " + R.C_GOLD)]
     if turn is not None:

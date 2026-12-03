@@ -12,7 +12,6 @@ it is a research substrate, not a serving engine.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -49,10 +48,17 @@ class NativeBackend:
 
     def capabilities(self) -> Capabilities:
         return Capabilities(
-            server="native", model=getattr(self.model.config, "name_or_path", "in-process"),
-            seed=True, logprobs=True, grammar=None, logit_bias=True,
-            sampler_zoo={"min_p", "top_k"}, raw_completion=True,
-            cfg_scale=True, banned_strings=True, in_process=True,
+            server="native",
+            model=getattr(self.model.config, "name_or_path", "in-process"),
+            seed=True,
+            logprobs=True,
+            grammar=None,
+            logit_bias=True,
+            sampler_zoo={"min_p", "top_k"},
+            raw_completion=True,
+            cfg_scale=True,
+            banned_strings=True,
+            in_process=True,
         )
 
     # --- generation ------------------------------------------------------
@@ -63,8 +69,8 @@ class NativeBackend:
         max_tokens: int = 64,
         temperature: float = 1.0,
         seed: int = 0,
-        processors: list[Any] | None = None,        # objects with .process(ids, scores)
-        banned_phrases: list[str] | None = None,    # exact anti-slop with KV rewind
+        processors: list[Any] | None = None,  # objects with .process(ids, scores)
+        banned_phrases: list[str] | None = None,  # exact anti-slop with KV rewind
         max_rewinds: int = 20,
         stop: list[str] | None = None,
         logits_hook: Callable[[Any, Any], Any] | None = None,  # (ids, scores) -> scores
@@ -136,8 +142,10 @@ class NativeBackend:
                     break
 
         return NativeResult(
-            text=self.tokenizer.decode(out_ids), token_ids=out_ids,
-            logprobs=logprobs, rewinds=rewinds,
+            text=self.tokenizer.decode(out_ids),
+            token_ids=out_ids,
+            logprobs=logprobs,
+            rewinds=rewinds,
         )
 
     def _find_phrase(self, text: str, phrases: list[str]) -> int | None:

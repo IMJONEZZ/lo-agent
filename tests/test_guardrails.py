@@ -34,16 +34,18 @@ def test_rescue_fenced_and_embedded():
     calls = rescue_tool_calls(embedded, TOOLS)
     assert len(calls) == 1 and calls[0].name == "list_dir"
 
-    multiple = ('{"tool": "calculator", "args": {"expression": "1"}} and then '
-                '{"tool": "read_file", "args": {"path": "x"}}')
+    multiple = (
+        '{"tool": "calculator", "args": {"expression": "1"}} and then '
+        '{"tool": "read_file", "args": {"path": "x"}}'
+    )
     assert [c.name for c in rescue_tool_calls(multiple, TOOLS)] == ["calculator", "read_file"]
 
 
 def test_rescue_rejects_junk():
     assert rescue_tool_calls("just prose, no calls", TOOLS) == []
-    assert rescue_tool_calls('{"tool": "nuke", "args": {}}', TOOLS) == []      # unknown tool
+    assert rescue_tool_calls('{"tool": "nuke", "args": {}}', TOOLS) == []  # unknown tool
     assert rescue_tool_calls('{"tool": "calculator", "args": [1]}', TOOLS) == []  # non-dict args
-    assert rescue_tool_calls('{"key": "value"}', TOOLS) == []                  # not a call
+    assert rescue_tool_calls('{"key": "value"}', TOOLS) == []  # not a call
     # nested braces inside JSON strings don't break the scanner
     tricky = '{"tool": "calculator", "args": {"expression": "len({1,2})"}}'
     assert len(rescue_tool_calls(tricky, TOOLS)) == 1
@@ -69,11 +71,14 @@ def test_validator_paths():
     r = v.validate(Message(role="assistant", tool_calls=[ToolCallRequest("1", "nuke", "{}")]))
     assert r.nudge.role == "tool" and r.nudge.kind == "unknown_tool"
     # malformed args -> tool-channel nudge
-    r = v.validate(Message(role="assistant", tool_calls=[ToolCallRequest("1", "calculator", "[1,2]")]))
+    r = v.validate(
+        Message(role="assistant", tool_calls=[ToolCallRequest("1", "calculator", "[1,2]")])
+    )
     assert r.nudge.kind == "bad_args"
     # empty text, nothing rescued -> retry nudge on user channel
     r = ResponseValidator(TOOLS, text_is_final=False).validate(
-        Message(role="assistant", content="I think I should use the calculator."))
+        Message(role="assistant", content="I think I should use the calculator.")
+    )
     assert r.nudge.role == "user" and r.nudge.kind == "retry"
 
 
@@ -85,7 +90,7 @@ def test_step_enforcer_escalates_and_releases():
     first = e.check_tools([ToolCallRequest("1", "submit", "{}")])
     second = e.check_tools([ToolCallRequest("2", "submit", "{}")])
     assert first.kind == "step" and "cannot finish" in first.content
-    assert "Pick one" in second.content                      # tier 2 escalation
+    assert "Pick one" in second.content  # tier 2 escalation
     assert e.check_tools([ToolCallRequest("3", "read_file", "{}")]) is None
     e.record(["read_file"])
     assert e.check_tools([ToolCallRequest("4", "submit", "{}")]) is None  # released
@@ -126,10 +131,10 @@ def test_loop_detector_escalates_then_fatal():
 
     d = LoopDetector(max_repeats=3, hard_cap=5)
     tc = ToolCallRequest("1", "read_file", '{"path": "x"}')
-    assert d.inspect([tc]) is None       # 1
-    assert d.inspect([tc]) is None       # 2
+    assert d.inspect([tc]) is None  # 1
+    assert d.inspect([tc]) is None  # 2
     assert d.inspect([tc])[0] == "nudge"  # 3 → nudge once
-    assert d.inspect([tc]) is None       # 4 → already nudged, tolerated
+    assert d.inspect([tc]) is None  # 4 → already nudged, tolerated
     assert d.inspect([tc])[0] == "fatal"  # 5 → hard cap
 
 
@@ -140,26 +145,26 @@ def test_loop_detector_distinguishes_args():
     a = ToolCallRequest("1", "read_file", '{"path": "a"}')
     b = ToolCallRequest("2", "read_file", '{"path": "b"}')
     assert d.inspect([a]) is None
-    assert d.inspect([b]) is None            # different args — independent count
-    assert d.inspect([a])[0] == "nudge"      # a's 2nd → trips; b untouched
+    assert d.inspect([b]) is None  # different args — independent count
+    assert d.inspect([a])[0] == "nudge"  # a's 2nd → trips; b untouched
 
 
 def test_guardrails_doom_loop_nudge_then_fatal():
     g = Guardrails(TOOLS, max_repeats=2, max_loop=3)
-    msg = Message(role="assistant",
-                  tool_calls=[ToolCallRequest("1", "read_file", '{"path": "x"}')])
-    assert g.check(msg).action == "execute"      # 1
+    msg = Message(role="assistant", tool_calls=[ToolCallRequest("1", "read_file", '{"path": "x"}')])
+    assert g.check(msg).action == "execute"  # 1
     r2 = g.check(msg)
     assert r2.action == "nudge" and r2.nudge.kind == "loop"  # 2 → nudge
-    assert g.check(msg).action == "fatal"        # 3 → doom loop fatal
+    assert g.check(msg).action == "fatal"  # 3 → doom loop fatal
 
 
 def test_guardrails_doom_loop_ignores_varied_calls():
     g = Guardrails(TOOLS, max_repeats=2, max_loop=3)
     for path in ("a", "b", "c", "d"):
-        msg = Message(role="assistant",
-                      tool_calls=[ToolCallRequest("1", "read_file",
-                                                  f'{{"path": "{path}"}}')])
+        msg = Message(
+            role="assistant",
+            tool_calls=[ToolCallRequest("1", "read_file", f'{{"path": "{path}"}}')],
+        )
         assert g.check(msg).action == "execute"  # distinct args never trip
 
 
@@ -170,14 +175,22 @@ def _agent(script, log, **gr_kwargs):
     tools = ToolRegistry(builtin_tools())
     names = [s["function"]["name"] for s in tools.schemas()]
     client = OpenAICompatClient("http://t", "m", transport=MockLlamaCpp(script=script).transport())
-    return Agent(client, tools, log, capabilities=CAPS, base_seed=1,
-                 guardrails_factory=lambda: Guardrails(names, **gr_kwargs))
+    return Agent(
+        client,
+        tools,
+        log,
+        capabilities=CAPS,
+        base_seed=1,
+        guardrails_factory=lambda: Guardrails(names, **gr_kwargs),
+    )
 
 
 async def test_agent_rescues_text_tool_call(tmp_path):
     """Model emits the call as fenced JSON text; harness rescues and executes."""
     script = {
-        1: chat_response(content='```json\n{"tool": "calculator", "args": {"expression": "6*7"}}\n```'),
+        1: chat_response(
+            content='```json\n{"tool": "calculator", "args": {"expression": "6*7"}}\n```'
+        ),
         2: chat_response(content="It is 42."),
     }
     log = EventLog(tmp_path / "e.db")
@@ -233,9 +246,10 @@ async def test_agent_fatal_on_garbage_loop(tmp_path):
 async def test_agent_fatal_on_repeated_identical_call(tmp_path):
     """Model repeats one SUCCESSFUL tool call forever; the doom-loop guard stops
     it. The error budget can't — each call succeeds, so had_errors stays False."""
-    script = {seed: chat_response(
-        tool_calls=[(f"c{seed}", "calculator", '{"expression": "2+2"}')])
-        for seed in range(1, 20)}
+    script = {
+        seed: chat_response(tool_calls=[(f"c{seed}", "calculator", '{"expression": "2+2"}')])
+        for seed in range(1, 20)
+    }
     log = EventLog(tmp_path / "e.db")
     result = await _agent(script, log, max_repeats=2, max_loop=4).run("loop forever")
     assert result.status == "fatal"
@@ -253,7 +267,8 @@ async def test_agent_resume_rebuilds_step_state(tmp_path):
     log = EventLog(tmp_path / "e.db")
     crashing = _agent(script, log, required_steps=["calculator"])
     crashing.client = OpenAICompatClient(
-        "http://t", "m", transport=MockLlamaCpp(script=script, fail_after=1).transport())
+        "http://t", "m", transport=MockLlamaCpp(script=script, fail_after=1).transport()
+    )
     import httpx
     import pytest
 
@@ -271,10 +286,20 @@ async def test_agent_resume_rebuilds_step_state(tmp_path):
 def _msgs():
     out = [Message(role="system", content="sys"), Message(role="user", content="task")]
     for i in range(8):
-        out.append(Message(role="assistant", content=None,
-                           tool_calls=[ToolCallRequest(f"t{i}", "read_file", '{"path": "x"}')]))
-        out.append(Message(role="tool", content=f"line one of result {i}\n" + "data " * 200,
-                           tool_call_id=f"t{i}"))
+        out.append(
+            Message(
+                role="assistant",
+                content=None,
+                tool_calls=[ToolCallRequest(f"t{i}", "read_file", '{"path": "x"}')],
+            )
+        )
+        out.append(
+            Message(
+                role="tool",
+                content=f"line one of result {i}\n" + "data " * 200,
+                tool_call_id=f"t{i}",
+            )
+        )
         out.append(Message(role="user", content="nudge text here", name="nudge"))
     out.append(Message(role="assistant", content="recent thinking"))
     return out
@@ -290,13 +315,13 @@ def test_compaction_phases():
     dropped, phase = compact(messages, budget_tokens=full - 50)
     assert phase >= 1
     old = dropped[2:-6]
-    assert all(m.name != "nudge" for m in old)            # nudges culled first
+    assert all(m.name != "nudge" for m in old)  # nudges culled first
 
     squeezed, phase = compact(messages, budget_tokens=full // 4)
     assert phase >= 2
     assert estimate_tokens(squeezed) < full // 2
     assert squeezed[0].content == "sys" and squeezed[1].content == "task"  # sacred
-    assert squeezed[-1].content == "recent thinking"                        # recent intact
+    assert squeezed[-1].content == "recent thinking"  # recent intact
 
     collapsed, phase = compact(messages, budget_tokens=60)
     assert phase == 3

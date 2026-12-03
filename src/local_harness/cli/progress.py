@@ -61,7 +61,9 @@ class CompactionProgressBar:
         after = info.get("after_tokens") or 0
         pct = int(round((1 - after / before) * 100)) if before else 0
         method = info.get("method", "summarize")
-        tag = "summarized" if method == "summarize" else f"mechanical·phase {info.get('phase', '?')}"
+        tag = (
+            "summarized" if method == "summarize" else f"mechanical·phase {info.get('phase', '?')}"
+        )
         if self.stream.isatty():
             self.stream.write("\r\033[2K")  # clear the in-place bar line
         self.stream.write(

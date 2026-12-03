@@ -10,16 +10,23 @@ import asyncio
 import json
 
 import httpx
-import pytest
 
 from local_harness.agent.loop import Agent
 from local_harness.agent.permissions import Permissions
 from local_harness.agent.tools import ToolRegistry, builtin_tools
 from local_harness.events.bus import (
-    EventBus, PERMISSION_REQUEST, TOKEN_DELTA, TOOL_PROGRESS, TERMINAL,
+    EventBus,
+    PERMISSION_REQUEST,
+    TOKEN_DELTA,
+    TOOL_PROGRESS,
+    TERMINAL,
 )
 from local_harness.events.log import (
-    EventLog, MODEL_CALL, TOOL_CALL, RUN_COMPLETED, RUN_FAILED,
+    EventLog,
+    MODEL_CALL,
+    TOOL_CALL,
+    RUN_COMPLETED,
+    RUN_FAILED,
 )
 from local_harness.inference.capabilities import Capabilities
 from local_harness.inference.client import OpenAICompatClient
@@ -42,17 +49,28 @@ def make_manager(tmp_path, script=SCRIPT):
 
     def factory(on_token, on_tool, on_notice, preset=None):
         client = OpenAICompatClient(
-            "http://t", "test-model", transport=MockLlamaCpp(script=script).transport())
+            "http://t", "test-model", transport=MockLlamaCpp(script=script).transport()
+        )
         sysprompt = None
         exposed = None
         if preset:
             from local_harness.agent.presets import get_preset
+
             p = get_preset(preset)
             sysprompt, exposed = p.system_prompt, p.exposed()
         kw = {"system_prompt": sysprompt} if sysprompt else {}
-        return Agent(client, ToolRegistry(builtin_tools()), log, capabilities=CAPS,
-                     base_seed=1, exposed_tools=exposed,
-                     on_token=on_token, on_tool=on_tool, on_notice=on_notice, **kw)
+        return Agent(
+            client,
+            ToolRegistry(builtin_tools()),
+            log,
+            capabilities=CAPS,
+            base_seed=1,
+            exposed_tools=exposed,
+            on_token=on_token,
+            on_tool=on_tool,
+            on_notice=on_notice,
+            **kw,
+        )
 
     return SessionManager(bus, factory), bus
 
@@ -63,10 +81,10 @@ async def test_session_streams_persistent_and_ephemeral(tmp_path):
     events = [ev async for ev in mgr.stream(run_id, stop_on=TERMINAL)]
     types = [e.type for e in events]
 
-    assert "run_started" in types          # catch-up
+    assert "run_started" in types  # catch-up
     assert MODEL_CALL in types and TOOL_CALL in types
-    assert TOOL_PROGRESS in types           # ephemeral: ⚙ running calculator…
-    assert TOKEN_DELTA in types             # ephemeral: streamed answer tokens
+    assert TOOL_PROGRESS in types  # ephemeral: ⚙ running calculator…
+    assert TOKEN_DELTA in types  # ephemeral: streamed answer tokens
     assert types[-1] == RUN_COMPLETED
 
     # ephemeral deltas must NOT be in the replayable log
@@ -77,10 +95,10 @@ async def test_session_streams_persistent_and_ephemeral(tmp_path):
 
 async def test_two_clients_observe_one_session(tmp_path):
     import asyncio
+
     mgr, _ = make_manager(tmp_path)
     run_id = mgr.start("compute 2+3")
-    a, b = await asyncio.gather(
-        _collect(mgr, run_id), _collect(mgr, run_id))
+    a, b = await asyncio.gather(_collect(mgr, run_id), _collect(mgr, run_id))
     # both clients see the same persisted spine
     spine_a = [e.type for e in a if e.seq >= 0]
     spine_b = [e.type for e in b if e.seq >= 0]
@@ -163,6 +181,7 @@ async def test_deleting_a_running_session_logs_nothing_after(tmp_path):
 
 # --- HTTP surface ---------------------------------------------------------
 
+
 async def test_http_start_list_health(tmp_path):
     mgr, _ = make_manager(tmp_path)
     app = create_server_app(mgr, health={"status": "ok", "tier": 3})
@@ -193,9 +212,18 @@ def _capturing_manager(tmp_path):
     def factory(on_token, on_tool, on_notice, preset=None):
         seen.append(preset)
         client = OpenAICompatClient(
-            "http://t", "test-model", transport=MockLlamaCpp(script=SCRIPT).transport())
-        return Agent(client, ToolRegistry(builtin_tools()), log, capabilities=CAPS,
-                     base_seed=1, on_token=on_token, on_tool=on_tool, on_notice=on_notice)
+            "http://t", "test-model", transport=MockLlamaCpp(script=SCRIPT).transport()
+        )
+        return Agent(
+            client,
+            ToolRegistry(builtin_tools()),
+            log,
+            capabilities=CAPS,
+            base_seed=1,
+            on_token=on_token,
+            on_tool=on_tool,
+            on_notice=on_notice,
+        )
 
     return SessionManager(bus, factory), seen
 
@@ -212,8 +240,9 @@ async def test_preset_flows_through_http_body(tmp_path):
     app = create_server_app(mgr)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://srv") as c:
-        run_id = (await c.post("/session",
-                               json={"task": "plan it", "preset": "explore"})).json()["run_id"]
+        run_id = (await c.post("/session", json={"task": "plan it", "preset": "explore"})).json()[
+            "run_id"
+        ]
         [_ async for _ in mgr.stream(run_id, stop_on=TERMINAL)]
     assert "explore" in seen
 
@@ -231,6 +260,7 @@ def test_server_factory_applies_plan_preset(tmp_path):
 
 
 # --- interactive tool approval over the bus -------------------------------
+
 
 async def _await_permission_request(mgr, run_id):
     async for ev in mgr.bus.subscribe(run_id, replay=False):
@@ -281,8 +311,9 @@ async def test_interactive_permission_waits_for_late_subscriber(tmp_path):
     of the instant deny that produced the code-mode denial cascade."""
     log = EventLog(tmp_path / "e.db")
     bus = EventBus(log)
-    mgr = SessionManager(bus, lambda *a, **k: None,
-                         interactive_permissions=True, permission_timeout=5.0)
+    mgr = SessionManager(
+        bus, lambda *a, **k: None, interactive_permissions=True, permission_timeout=5.0
+    )
     run_id = bus.create_run("t")
     assert bus.subscriber_count(run_id) == 0  # nobody attached at ask time
 
@@ -306,8 +337,9 @@ async def test_interactive_permission_denies_if_no_subscriber_appears(tmp_path):
     fails safe instead of hanging forever."""
     log = EventLog(tmp_path / "e.db")
     bus = EventBus(log)
-    mgr = SessionManager(bus, lambda *a, **k: None,
-                         interactive_permissions=True, permission_timeout=0.2)
+    mgr = SessionManager(
+        bus, lambda *a, **k: None, interactive_permissions=True, permission_timeout=0.2
+    )
     run_id = bus.create_run("t")
     assert await mgr.request_permission(run_id, "bash", "{}") is False
 
@@ -322,15 +354,26 @@ def test_interactive_overrides_factory_approver(tmp_path):
     non-interactive manager leaves it untouched (headless auto-approve)."""
     log = EventLog(tmp_path / "e.db")
     bus = EventBus(log)
-    sentinel = lambda _t, _a: True  # the factory's own approver
+
+    def sentinel(_t, _a):  # the factory's own approver
+        return True
 
     def factory(on_token, on_tool, on_notice, preset=None):
         client = OpenAICompatClient(
-            "http://t", "test-model", transport=MockLlamaCpp(script=SCRIPT).transport())
+            "http://t", "test-model", transport=MockLlamaCpp(script=SCRIPT).transport()
+        )
         tools = ToolRegistry(builtin_tools())
         tools.permissions = Permissions(ask=["*"], approver=sentinel)
-        return Agent(client, tools, log, capabilities=CAPS, base_seed=1,
-                     on_token=on_token, on_tool=on_tool, on_notice=on_notice)
+        return Agent(
+            client,
+            tools,
+            log,
+            capabilities=CAPS,
+            base_seed=1,
+            on_token=on_token,
+            on_tool=on_tool,
+            on_notice=on_notice,
+        )
 
     interactive = SessionManager(bus, factory, interactive_permissions=True)
     assert interactive._agent_for("r").tools.permissions.approver is not sentinel
@@ -346,8 +389,9 @@ async def test_http_permission_route_resolves(tmp_path):
     run_id = mgr.bus.create_run("t")
     asker, req_id, _ = await _ask_with_subscriber(mgr, run_id)
     async with httpx.AsyncClient(transport=transport, base_url="http://srv") as c:
-        r = await c.post(f"/session/{run_id}/permission",
-                         json={"request_id": req_id, "approved": True})
+        r = await c.post(
+            f"/session/{run_id}/permission", json={"request_id": req_id, "approved": True}
+        )
         assert r.json()["resolved"] is True
     assert await asker is True
 
@@ -433,8 +477,6 @@ async def test_health_reports_upstream_and_connect_repoints(tmp_path, monkeypatc
 
 
 async def test_session_after_failed_startup_fails_with_upstream_hint(tmp_path):
-    from local_harness.events.bus import TERMINAL as _TERMINAL
-
     app = _session_app(tmp_path)
     transport = httpx.ASGITransport(app=app)
     async with (
@@ -446,9 +488,7 @@ async def test_session_after_failed_startup_fails_with_upstream_hint(tmp_path):
         run_id = r.json()["run_id"]
         # follow the stream to its terminal event: a RUN_FAILED naming the upstream
         events = []
-        async with c.stream(
-            "GET", f"/session/{run_id}/events", params={"once": "1"}
-        ) as resp:
+        async with c.stream("GET", f"/session/{run_id}/events", params={"once": "1"}) as resp:
             async for line in resp.aiter_lines():
                 if line.startswith("event: "):
                     events.append(line.split(": ", 1)[1])

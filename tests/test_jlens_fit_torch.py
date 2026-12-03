@@ -29,8 +29,7 @@ class ByteTok(_CallableTok):
 
 
 def _tiny_model():
-    cfg = transformers.GPT2Config(n_layer=3, n_head=2, n_embd=32, n_positions=128,
-                                  vocab_size=257)
+    cfg = transformers.GPT2Config(n_layer=3, n_head=2, n_embd=32, n_positions=128, vocab_size=257)
     torch.manual_seed(0)
     return transformers.GPT2LMHeadModel(cfg)
 
@@ -43,8 +42,16 @@ def test_fit_causal_lens_shapes_and_io(tmp_path):
         "once upon a time there was a little model that learned to read its own mind",
         "colorless green ideas sleep furiously while the parser dreams of clean grammars",
     ]
-    lens = fit_causal_lens(model, tok, prompts, source_layers=[0, 1], target_layer=2,
-                           dim_batch=8, max_seq_len=64, skip_first=2)
+    lens = fit_causal_lens(
+        model,
+        tok,
+        prompts,
+        source_layers=[0, 1],
+        target_layer=2,
+        dim_batch=8,
+        max_seq_len=64,
+        skip_first=2,
+    )
     assert lens.fit_method == "jacobian"
     assert lens.d_model == 32
     assert lens.source_layers == [0, 1]
@@ -65,10 +72,20 @@ def test_causal_lens_transports_toward_output():
     than the identity does (sanity: it's a transport, not noise)."""
     model = _tiny_model()
     tok = ByteTok()
-    prompts = ["the quick brown fox jumps over the lazy dog " * 2,
-               "a b c d e f g h i j k l m n o p q r s t u v w x y z " * 2]
-    lens = fit_causal_lens(model, tok, prompts, source_layers=[0], target_layer=2,
-                           dim_batch=16, max_seq_len=48, skip_first=2)
+    prompts = [
+        "the quick brown fox jumps over the lazy dog " * 2,
+        "a b c d e f g h i j k l m n o p q r s t u v w x y z " * 2,
+    ]
+    lens = fit_causal_lens(
+        model,
+        tok,
+        prompts,
+        source_layers=[0],
+        target_layer=2,
+        dim_batch=16,
+        max_seq_len=48,
+        skip_first=2,
+    )
     J = lens.jacobians[0]
     assert np.isfinite(J).all()
     # transport is a linear map with non-trivial structure

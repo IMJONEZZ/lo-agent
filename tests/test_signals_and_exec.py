@@ -55,11 +55,13 @@ YES_NO = Skill(
 
 async def test_validate_and_retry_on_tier0():
     """Tier-0 server ignores grammar; harness validates and resamples until valid."""
-    seq = iter([
-        chat_response(content="Well, maybe?"),       # invalid
-        chat_response(content="hard to say"),        # invalid
-        chat_response(content="yes"),                # valid on attempt 3
-    ])
+    seq = iter(
+        [
+            chat_response(content="Well, maybe?"),  # invalid
+            chat_response(content="hard to say"),  # invalid
+            chat_response(content="yes"),  # valid on attempt 3
+        ]
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/chat/completions":
@@ -82,8 +84,9 @@ async def test_constrained_request_carries_grammar():
             return httpx.Response(200, json=chat_response(content="no"))
         return httpx.Response(404)
 
-    caps = Capabilities(server="llama.cpp", seed=True, logprobs=True, grammar="gbnf",
-                        logit_bias=True)
+    caps = Capabilities(
+        server="llama.cpp", seed=True, logprobs=True, grammar="gbnf", logit_bias=True
+    )
     client = OpenAICompatClient("http://t", "m", transport=httpx.MockTransport(handler))
     result = await generate_with_skill(client, caps, YES_NO, "Is fire cold?")
     assert result.valid and result.attempts == 1
@@ -102,9 +105,12 @@ async def test_agent_policy_resample(tmp_path):
     log = EventLog(tmp_path / "e.db")
     client = OpenAICompatClient("http://t", "m", transport=MockLlamaCpp(script=script).transport())
     agent = Agent(
-        client, ToolRegistry(builtin_tools()), log,
+        client,
+        ToolRegistry(builtin_tools()),
+        log,
         capabilities=Capabilities(server="llama.cpp", seed=True, logprobs=True),
-        policy=StepPolicy(min_mean_logprob=-1.0, max_retries=2), base_seed=1,
+        policy=StepPolicy(min_mean_logprob=-1.0, max_retries=2),
+        base_seed=1,
     )
     result = await agent.run("what is 2+3?")
     assert result.answer == "The answer is 5."

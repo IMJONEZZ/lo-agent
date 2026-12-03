@@ -57,9 +57,9 @@ from ..events.log import (
 from ..skills.ir import Grammar
 from .tools import Tool
 
-DEFAULT_CAP = 150     # rounds per stretch
-STALL_ROUNDS = 3      # rounds in a row without new work before the goal stops as stalled
-RETRY_ROUNDS = 3      # failed rounds in a row before the goal pauses
+DEFAULT_CAP = 150  # rounds per stretch
+STALL_ROUNDS = 3  # rounds in a row without new work before the goal stops as stalled
+RETRY_ROUNDS = 3  # failed rounds in a row before the goal pauses
 DEFAULT_VERIFY_TIMEOUT = 600  # seconds the verify command may run (a test suite can take minutes)
 GOAL_TOOL_NAME = "goal"
 MODES = ("goal", "guided")  # /goal, /guided-goal
@@ -79,13 +79,13 @@ CLEARED = "cleared"
 STOPPED = frozenset({PAUSED, BLOCKED, IMPOSSIBLE, CAPPED, STALLED})
 
 # How a round's turn ended.
-COMPLETED = "completed"    # the model replied without a tool call
+COMPLETED = "completed"  # the model replied without a tool call
 OUT_OF_STEPS = "max_steps"  # the turn's step budget ran out
 INTERRUPTED = "interrupted"
-FAILED = "failed"          # any other error
+FAILED = "failed"  # any other error
 
 # Judge modes and answers.
-CHECK = "check"      # no claim: true | false
+CHECK = "check"  # no claim: true | false
 VERDICT = "verdict"  # a "complete" claim and no verify command: met | not yet met | impossible
 NOT_YET = "not yet met"
 
@@ -98,8 +98,8 @@ class Round:
     end: str | None = None  # None while the round's turn is running
     error: str = ""
     work: list[str] = field(default_factory=list)  # the round's tool calls (goal tool excluded)
-    claim: dict[str, Any] | None = None   # the last GOAL_CLAIM payload in the round
-    judge: dict[str, Any] | None = None   # its GOAL_JUDGE payload
+    claim: dict[str, Any] | None = None  # the last GOAL_CLAIM payload in the round
+    judge: dict[str, Any] | None = None  # its GOAL_JUDGE payload
     verify: dict[str, Any] | None = None  # its GOAL_VERIFY payload
 
     @property
@@ -124,11 +124,16 @@ class Goal:
     @classmethod
     def from_set(cls, p: dict[str, Any], seq: int = 0) -> "Goal":
         """The goal that a GOAL_SET payload describes."""
-        return cls(condition=p["condition"], cap=int(p.get("cap") or DEFAULT_CAP),
-                   verify=(p.get("verify") or None), mode=p.get("mode") or "goal",
-                   fields=dict(p.get("fields") or {}), set_seq=seq,
-                   verify_timeout=(p.get("verify_timeout") or DEFAULT_VERIFY_TIMEOUT),
-                   judge_model=(p.get("judge_model") or None))
+        return cls(
+            condition=p["condition"],
+            cap=int(p.get("cap") or DEFAULT_CAP),
+            verify=(p.get("verify") or None),
+            mode=p.get("mode") or "goal",
+            fields=dict(p.get("fields") or {}),
+            set_seq=seq,
+            verify_timeout=(p.get("verify_timeout") or DEFAULT_VERIFY_TIMEOUT),
+            judge_model=(p.get("judge_model") or None),
+        )
 
     @property
     def round(self) -> int:
@@ -164,6 +169,7 @@ class Decision:
             "verify" — run the verify command for round `round`
             "stop"   — log GOAL_STATUS `status` with `reason`
     """
+
     action: str
     round: int = 0
     message: str = ""
@@ -175,9 +181,16 @@ class Decision:
 # --- setting a goal ----------------------------------------------------------
 
 
-def goal_set_payload(condition: Any, *, cap: Any = None, verify: Any = None,
-                     verify_timeout: Any = None, judge_model: Any = None,
-                     mode: Any = "goal", fields: Any = None) -> dict[str, Any]:
+def goal_set_payload(
+    condition: Any,
+    *,
+    cap: Any = None,
+    verify: Any = None,
+    verify_timeout: Any = None,
+    judge_model: Any = None,
+    mode: Any = "goal",
+    fields: Any = None,
+) -> dict[str, Any]:
     """The GOAL_SET payload for a new goal, from a request's values. Raises
     ValueError, with a message for the user, when they can't make a goal."""
     condition = condition.strip() if isinstance(condition, str) else ""
@@ -190,8 +203,11 @@ def goal_set_payload(condition: Any, *, cap: Any = None, verify: Any = None,
         raise ValueError("the verify command must be a string")
     verify = (verify or "").strip() or None
     verify_timeout = DEFAULT_VERIFY_TIMEOUT if verify_timeout is None else verify_timeout
-    if (isinstance(verify_timeout, bool) or not isinstance(verify_timeout, (int, float))
-            or verify_timeout <= 0):
+    if (
+        isinstance(verify_timeout, bool)
+        or not isinstance(verify_timeout, (int, float))
+        or verify_timeout <= 0
+    ):
         raise ValueError("the verify timeout must be a positive number of seconds")
     if judge_model is not None and not isinstance(judge_model, str):
         raise ValueError("the judge model must be a string")
@@ -199,10 +215,15 @@ def goal_set_payload(condition: Any, *, cap: Any = None, verify: Any = None,
         raise ValueError(f"the goal mode must be one of {', '.join(MODES)}")
     if fields is not None and not isinstance(fields, dict):
         raise ValueError("the goal's fields must be an object of names to text")
-    return {"condition": condition, "cap": cap, "verify": verify,
-            "verify_timeout": verify_timeout,
-            "judge_model": (judge_model or "").strip() or None,
-            "mode": mode, "fields": {str(k): str(v) for k, v in (fields or {}).items()}}
+    return {
+        "condition": condition,
+        "cap": cap,
+        "verify": verify,
+        "verify_timeout": verify_timeout,
+        "judge_model": (judge_model or "").strip() or None,
+        "mode": mode,
+        "fields": {str(k): str(v) for k, v in (fields or {}).items()},
+    }
 
 
 # --- reading the log -------------------------------------------------------
@@ -235,8 +256,9 @@ def goal_state(events: Iterable) -> Goal | None:
                 goal.rounds = []
             current = None  # a turn after a stop isn't a goal round
         elif t == GOAL_ROUND:
-            current = Round(number=int(p["round"]), source=p.get("source") or "goal",
-                            start_seq=ev.seq)
+            current = Round(
+                number=int(p["round"]), source=p.get("source") or "goal", start_seq=ev.seq
+            )
             goal.rounds.append(current)
         elif current is None:
             continue
@@ -294,12 +316,14 @@ def decide(events: Iterable) -> Decision:
     if r.end == FAILED:
         failed = _trailing(goal.rounds, lambda i, x: x.end == FAILED)
         if failed >= RETRY_ROUNDS:
-            return _stop(PAUSED, f"{failed} rounds in a row failed; the last error was: "
-                                 f"{r.error}", r)
+            return _stop(
+                PAUSED, f"{failed} rounds in a row failed; the last error was: " f"{r.error}", r
+            )
         if r.number >= goal.cap:
             return _stop(CAPPED, f"all {goal.cap} rounds were used", r)
-        return Decision("round", round=r.number + 1,
-                        message=retry_prompt(goal, r.number + 1, r.error))
+        return Decision(
+            "round", round=r.number + 1, message=retry_prompt(goal, r.number + 1, r.error)
+        )
 
     # The round's turn ended normally, or ran out of steps: check it.
     claim = r.claim or {}
@@ -353,8 +377,12 @@ def _not_yet(goal: Goal, r: Round, reason: str) -> Decision:
     stalled = _no_new_work(goal.rounds)
     if stalled >= STALL_ROUNDS:
         return _stop(STALLED, f"{stalled} rounds in a row made no new tool calls", r)
-    return Decision("round", round=r.number + 1, reason=reason,
-                    message=continue_prompt(goal, r.number + 1, reason))
+    return Decision(
+        "round",
+        round=r.number + 1,
+        reason=reason,
+        message=continue_prompt(goal, r.number + 1, reason),
+    )
 
 
 # --- prompts (model-visible; deterministic) ---------------------------------
@@ -367,8 +395,9 @@ def _fields_block(goal: Goal) -> str:
 
 
 def kickoff_prompt(goal: Goal) -> str:
-    verify = (f"\nThe goal counts as met when `{goal.verify}` exits with code 0.\n"
-              if goal.verify else "")
+    verify = (
+        f"\nThe goal counts as met when `{goal.verify}` exits with code 0.\n" if goal.verify else ""
+    )
     return (
         f"Goal: {goal.condition}\n{_fields_block(goal)}{verify}\n"
         "Work toward this goal until it is met. You work in rounds: after each of "
@@ -376,9 +405,9 @@ def kickoff_prompt(goal: Goal) -> str:
         f"you get another round, up to {goal.cap} rounds. Each round has its own "
         "budget of model calls.\n\n"
         f"When you believe the goal is met, call the `{GOAL_TOOL_NAME}` tool with "
-        "status \"complete\" and a summary of the evidence. If the goal can't be met "
+        'status "complete" and a summary of the evidence. If the goal can\'t be met '
         "(it needs access you don't have, a decision from the user, or it contradicts "
-        "itself), call it with status \"blocked\" and the reason."
+        'itself), call it with status "blocked" and the reason.'
     )
 
 
@@ -387,8 +416,8 @@ def continue_prompt(goal: Goal, n: int, reason: str) -> str:
     return (
         f"The goal isn't met yet. This is round {n} of {goal.cap}.\n\n{feedback}"
         f"Keep working toward the goal: {goal.condition}\n"
-        f"Call the `{GOAL_TOOL_NAME}` tool with status \"complete\" when it is met, "
-        "or \"blocked\" if it can't be."
+        f'Call the `{GOAL_TOOL_NAME}` tool with status "complete" when it is met, '
+        'or "blocked" if it can\'t be.'
     )
 
 
@@ -423,9 +452,11 @@ def check_grammar() -> Grammar:
 
 def verdict_grammar() -> Grammar:
     return Grammar.from_rules(
-        {"verdict": 'status " - " reason',
-         "status": '"met" | "not yet met" | "impossible"',
-         "reason": r"/[^\n]+/"},
+        {
+            "verdict": 'status " - " reason',
+            "status": '"met" | "not yet met" | "impossible"',
+            "reason": r"/[^\n]+/",
+        },
         root="verdict",
     )
 
@@ -454,8 +485,11 @@ def parse_check(text: str) -> tuple[str, bool]:
 def parse_verdict(text: str) -> tuple[str, str, bool]:
     """(answer, reason, parsed), answer one of met | not yet met | impossible.
     An answer that can't be read counts as not yet met."""
-    m = re.match(r"^\W*(met|not yet met|impossible)\b\s*[-:–—]?\s*(.*)",
-                 (text or "").strip(), flags=re.IGNORECASE | re.DOTALL)
+    m = re.match(
+        r"^\W*(met|not yet met|impossible)\b\s*[-:–—]?\s*(.*)",
+        (text or "").strip(),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
     if not m:
         return NOT_YET, "", False
     return m.group(1).lower(), m.group(2).strip(), True
@@ -467,24 +501,27 @@ def _text(content: Any) -> str:
     return str(content or "")
 
 
-def judge_transcript(events: Iterable, max_chars: int = 60_000,
-                     result_chars: int = 2000) -> str:
+def judge_transcript(events: Iterable, max_chars: int = 60_000, result_chars: int = 2000) -> str:
     """The conversation as the agent last saw it, as plain text: the latest
     MODEL_CALL's request messages (so a compacted context stays compacted), its
     reply, and any tool results logged after it. The system prompt is left out.
     Older text is dropped first when it is longer than `max_chars`."""
     events = list(events)
-    last = next((i for i in range(len(events) - 1, -1, -1)
-                 if events[i].type == MODEL_CALL), None)
+    last = next((i for i in range(len(events) - 1, -1, -1) if events[i].type == MODEL_CALL), None)
     if last is None:
         return ""
     call = events[last].payload
     messages = list(call["request_body"].get("messages") or [])
     messages.append(call["response"]["choices"][0]["message"])
-    for ev in events[last + 1:]:
+    for ev in events[last + 1 :]:
         if ev.type == TOOL_CALL:
-            messages.append({"role": "tool", "name": ev.payload.get("name"),
-                             "content": ev.payload.get("result")})
+            messages.append(
+                {
+                    "role": "tool",
+                    "name": ev.payload.get("name"),
+                    "content": ev.payload.get("result"),
+                }
+            )
     lines: list[str] = []
     for m in messages:
         role = m.get("role")
@@ -496,8 +533,10 @@ def judge_transcript(events: Iterable, max_chars: int = 60_000,
                 text = text[:result_chars] + " [cut]"
             lines.append(f"[tool result: {m.get('name') or 'tool'}]\n{text}")
         elif role == "assistant":
-            calls = [f"[called {tc['function']['name']}({tc['function'].get('arguments') or ''})]"
-                     for tc in (m.get("tool_calls") or [])]
+            calls = [
+                f"[called {tc['function']['name']}({tc['function'].get('arguments') or ''})]"
+                for tc in (m.get("tool_calls") or [])
+            ]
             lines.append("[assistant]\n" + "\n".join(x for x in [text, *calls] if x))
         else:
             lines.append(f"[{role}]\n{text}")
@@ -511,9 +550,17 @@ def judge_seed(base_seed: int, round_number: int) -> int:
     return base_seed + JUDGE_SEED_OFFSET + round_number
 
 
-def judge_request(goal: Goal, round_number: int, mode: str, events: Iterable, *,
-                  model: str, base_seed: int = 1, server_grammar: str | None = None,
-                  claim_summary: str = "") -> dict[str, Any]:
+def judge_request(
+    goal: Goal,
+    round_number: int,
+    mode: str,
+    events: Iterable,
+    *,
+    model: str,
+    base_seed: int = 1,
+    server_grammar: str | None = None,
+    claim_summary: str = "",
+) -> dict[str, Any]:
     """The judge's whole chat request body: a fresh context with no tools, on
     `model` (the chat's own model unless a judge model is configured)."""
     transcript = judge_transcript(events)
@@ -528,15 +575,20 @@ def judge_request(goal: Goal, round_number: int, mode: str, events: Iterable, *,
         grammar, max_tokens = verdict_grammar(), 400
     else:
         claim = ""
-        question = ("Is the goal complete based on the work so far? "
-                    "Answer with one word: true or false.")
+        question = (
+            "Is the goal complete based on the work so far? " "Answer with one word: true or false."
+        )
         grammar, max_tokens = check_grammar(), 8
-    user = (f"Goal: {goal.condition}\n{_fields_block(goal)}\n{claim}"
-            f"The conversation so far:\n\n{transcript}\n\n{question}")
+    user = (
+        f"Goal: {goal.condition}\n{_fields_block(goal)}\n{claim}"
+        f"The conversation so far:\n\n{transcript}\n\n{question}"
+    )
     body: dict[str, Any] = {
         "model": model,
-        "messages": [{"role": "system", "content": JUDGE_SYSTEM},
-                     {"role": "user", "content": user}],
+        "messages": [
+            {"role": "system", "content": JUDGE_SYSTEM},
+            {"role": "user", "content": user},
+        ],
         "temperature": 0.0,
         "seed": judge_seed(base_seed, round_number),
     }
@@ -547,17 +599,26 @@ def judge_request(goal: Goal, round_number: int, mode: str, events: Iterable, *,
     return body
 
 
-def judge_payload(round_number: int, mode: str, body: dict[str, Any],
-                  response: dict[str, Any], timing_ms: float) -> dict[str, Any]:
+def judge_payload(
+    round_number: int, mode: str, body: dict[str, Any], response: dict[str, Any], timing_ms: float
+) -> dict[str, Any]:
     """The GOAL_JUDGE payload for a judge call and its raw response."""
     text = _text(response["choices"][0]["message"].get("content"))
     if mode == VERDICT:
         answer, reason, parsed = parse_verdict(text)
     else:
         (answer, parsed), reason = parse_check(text), ""
-    return {"round": round_number, "mode": mode, "seed": body.get("seed"),
-            "request_body": body, "response": response, "timing_ms": timing_ms,
-            "answer": answer, "reason": reason, "parsed": parsed}
+    return {
+        "round": round_number,
+        "mode": mode,
+        "seed": body.get("seed"),
+        "request_body": body,
+        "response": response,
+        "timing_ms": timing_ms,
+        "answer": answer,
+        "reason": reason,
+        "parsed": parsed,
+    }
 
 
 # --- the goal tool -----------------------------------------------------------
@@ -567,34 +628,41 @@ def goal_tool(log, run_id: str, round_number: int) -> Tool:
     """The `goal` tool, bound to one run and round. It exists only while a goal
     round runs. It logs a GOAL_CLAIM itself, so a call made from inside code mode's
     run_code (which logs only the run_code call) still reaches decide()."""
+
     def goal(status: str, summary: str = "") -> str:
         status = (status or "").strip().lower()
         if status not in ("complete", "blocked"):
             return 'error: status must be "complete" or "blocked"'
-        log.append(run_id, GOAL_CLAIM,
-                   {"round": round_number, "kind": status, "summary": summary or ""})
+        log.append(
+            run_id, GOAL_CLAIM, {"round": round_number, "kind": status, "summary": summary or ""}
+        )
         if status == "complete":
-            return ("Recorded: the goal will be checked when this reply ends. "
-                    "Finish your reply now.")
-        return ("Recorded: the goal will stop and the user will see your reason. "
-                "Finish your reply now.")
+            return (
+                "Recorded: the goal will be checked when this reply ends. " "Finish your reply now."
+            )
+        return (
+            "Recorded: the goal will stop and the user will see your reason. "
+            "Finish your reply now."
+        )
 
     return Tool(
         name=GOAL_TOOL_NAME,
         description=(
-            "Report on the active goal. Call it with status \"complete\" when you "
+            'Report on the active goal. Call it with status "complete" when you '
             "believe the goal is met, with the evidence as the summary; the goal is "
-            "checked after your reply. Call it with status \"blocked\" when the goal "
-            "can't be met without the user, with what is blocking it as the summary."),
+            'checked after your reply. Call it with status "blocked" when the goal '
+            "can't be met without the user, with what is blocking it as the summary."
+        ),
         parameters={
             "type": "object",
             "properties": {
                 "status": {"type": "string", "enum": ["complete", "blocked"]},
-                "summary": {"type": "string",
-                            "description": "the evidence (complete) or the blocker (blocked)"},
+                "summary": {
+                    "type": "string",
+                    "description": "the evidence (complete) or the blocker (blocked)",
+                },
             },
             "required": ["status", "summary"],
         },
         fn=goal,
     )
-

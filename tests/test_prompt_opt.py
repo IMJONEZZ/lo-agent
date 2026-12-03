@@ -16,6 +16,7 @@ from local_harness.optimize.prompt_opt import optimize_instruction, instruction_
 class _OptServer(httpx.AsyncBaseTransport):
     """Proposal calls return an 'OPTIMIZED' instruction; program runs answer well
     only when the system instruction is the optimized one."""
+
     async def handle_async_request(self, request):
         if request.url.path == "/v1/models":
             return httpx.Response(200, json={"data": [{"id": "m", "owned_by": "llamacpp"}]})
@@ -27,18 +28,32 @@ class _OptServer(httpx.AsyncBaseTransport):
         else:
             system = msgs[0]["content"] if msgs else ""
             user = msgs[-1]["content"] if msgs else ""
-            content = f"The answer is {user.split()[-1]}" if "OPTIMIZED" in system else "I am unsure."
-        return httpx.Response(200, json={
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
-                         "finish_reason": "stop"}], "usage": {}})
+            content = (
+                f"The answer is {user.split()[-1]}" if "OPTIMIZED" in system else "I am unsure."
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": content},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {},
+            },
+        )
 
 
 def _client():
     return OpenAICompatClient("http://t", "m", transport=_OptServer())
 
 
-VALSET = [Example(input="capital of France is Paris", expected="Paris"),
-          Example(input="largest planet is Jupiter", expected="Jupiter")]
+VALSET = [
+    Example(input="capital of France is Paris", expected="Paris"),
+    Example(input="largest planet is Jupiter", expected="Jupiter"),
+]
 
 
 def _metric(output, ex):
@@ -49,9 +64,10 @@ def _metric(output, ex):
 async def test_optimizer_finds_better_instruction(method):
     caps = Capabilities(server="llama.cpp", seed=True)
     best, score = await optimize_instruction(
-        _client(), caps, "Answer the question.", VALSET, _metric, method=method, seed=1)
-    assert "OPTIMIZED" in best          # discovered the winning instruction
-    assert score == 1.0                 # and it scores perfectly on the valset
+        _client(), caps, "Answer the question.", VALSET, _metric, method=method, seed=1
+    )
+    assert "OPTIMIZED" in best  # discovered the winning instruction
+    assert score == 1.0  # and it scores perfectly on the valset
 
 
 async def test_intervention_wraps_instruction():

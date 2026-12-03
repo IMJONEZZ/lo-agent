@@ -61,7 +61,13 @@ def __getattr__(name: str):
 
 
 __all__ = [
-    "JacobianLensGGUF", "LensReadout", "compute_grid", "SliceGrid",
-    "ReadoutWeights", "NativeClient", "ForwardResult",
-    "fit_regression", "load_corpus",
+    "JacobianLensGGUF",
+    "LensReadout",
+    "compute_grid",
+    "SliceGrid",
+    "ReadoutWeights",
+    "NativeClient",
+    "ForwardResult",
+    "fit_regression",
+    "load_corpus",
 ]

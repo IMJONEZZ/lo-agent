@@ -21,8 +21,8 @@ def test_no_auto_compaction_overflow_errors(tmp_path):
     nb.user.limit = 30  # tiny, to force the boundary
     assert nb.edit("add", "user", text="x" * 20) == "ok"
     err = nb.edit("add", "user", text="y" * 20)
-    assert err.startswith("error:") and "full" in err   # errors instead of dropping
-    assert "y" * 20 not in nb.user.read()               # nothing silently written
+    assert err.startswith("error:") and "full" in err  # errors instead of dropping
+    assert "y" * 20 not in nb.user.read()  # nothing silently written
 
 
 def test_system_block_renders_both_files(tmp_path):
@@ -55,14 +55,14 @@ def test_structured_fact_grammar_parse_and_store(tmp_path):
     f = Fact("the build tool", "is", "uv")
     assert f.format() == "the build tool | is | uv"
     assert parse_fact(f.format()) == f
-    assert parse_fact("only two | fields") is None       # wrong arity
+    assert parse_fact("only two | fields") is None  # wrong arity
 
     g = fact_grammar()
-    assert g.validate("the build tool | is | uv")        # valid by construction
+    assert g.validate("the build tool | is | uv")  # valid by construction
     assert not g.validate("only one field")
 
     mem = Memory(tmp_path / "m.db")
-    mem.store("fact", f.format(), agreement=1.0)          # machine-queryable memory
+    mem.store("fact", f.format(), agreement=1.0)  # machine-queryable memory
     hit = mem.recall("build tool")[0]
     assert parse_fact(hit.text) == f and hit.agreement == 1.0
 
@@ -76,8 +76,8 @@ def test_agent_injects_memory_into_system_prompt(tmp_path):
     nb.edit("add", "memory", text="the deploy target is staging by default")
     agent = Agent(None, ToolRegistry(builtin_tools()), EventLog(tmp_path / "e.db"), notebook=nb)
     sys_msg = agent._system_message()
-    assert "deploy target is staging" in sys_msg.content    # memory is in the system prompt
-    assert agent.system_prompt in sys_msg.content           # base prompt preserved
+    assert "deploy target is staging" in sys_msg.content  # memory is in the system prompt
+    assert agent.system_prompt in sys_msg.content  # base prompt preserved
 
 
 def test_project_scope_separate_dir_and_system_block(tmp_path):
@@ -110,9 +110,11 @@ def test_memory_panel_renders(tmp_path):
     import io
     from rich.console import Console
     from local_harness.tui import render
+
     panel = render.memory_panel(
         [("USER.md", "name is Sam"), ("MEMORY.md", "prefers tabs"), ("PROJECT.md", "uses uv")],
-        recall=[("episode", "fixed the parser bug")])
+        recall=[("episode", "fixed the parser bug")],
+    )
     console = Console(width=80, record=True, file=io.StringIO())
     console.print(panel)
     text = console.export_text()
@@ -132,8 +134,12 @@ async def test_auto_consolidate_writes_one_episode(tmp_path):
     log.append(rid, RUN_COMPLETED, {"answer": "fixed it"})
     mem = Memory(tmp_path / "m.db")
     client = OpenAICompatClient(
-        "http://x", "test-model",
-        transport=MockLlamaCpp(script={1: chat_response(content="Fixed the parser bug.")}).transport())
+        "http://x",
+        "test-model",
+        transport=MockLlamaCpp(
+            script={1: chat_response(content="Fixed the parser bug.")}
+        ).transport(),
+    )
 
     app = HarnessApp.__new__(HarnessApp)
     app.db_path = db
@@ -144,7 +150,7 @@ async def test_auto_consolidate_writes_one_episode(tmp_path):
     app._refresh_banner = lambda: None
 
     assert mem.count() == 0
-    await app._auto_consolidate()          # the run-end automatic capture
+    await app._auto_consolidate()  # the run-end automatic capture
     assert mem.count() == 1 and mem.has_run(rid)
-    await app._auto_consolidate()          # idempotent — already summarized
+    await app._auto_consolidate()  # idempotent — already summarized
     assert mem.count() == 1

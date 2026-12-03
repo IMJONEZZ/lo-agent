@@ -34,15 +34,15 @@ class ReadoutWeights:
     """Final-norm + unembedding weights extracted from a model GGUF."""
 
     arch: str
-    n_layers: int                         # block_count (may INCLUDE NextN layers)
+    n_layers: int  # block_count (may INCLUDE NextN layers)
     d_model: int
     n_vocab: int
-    w_unembed: np.ndarray                  # [n_vocab, d_model] fp32
-    norm_weight: np.ndarray | None        # [d_model] fp32
-    norm_bias: np.ndarray | None          # [d_model] fp32 (layernorm models)
-    norm_type: str                        # "rms" | "layer"
+    w_unembed: np.ndarray  # [n_vocab, d_model] fp32
+    norm_weight: np.ndarray | None  # [d_model] fp32
+    norm_bias: np.ndarray | None  # [d_model] fp32 (layernorm models)
+    norm_type: str  # "rms" | "layer"
     eps: float
-    n_nextn: int = 0                      # NextN/MTP draft layers (lens can't read these)
+    n_nextn: int = 0  # NextN/MTP draft layers (lens can't read these)
     logit_softcap: float | None = None
     model_name: str = ""
     extra: dict = field(default_factory=dict)

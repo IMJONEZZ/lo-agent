@@ -63,6 +63,7 @@ def test_persistence_across_connections(tmp_path):
 
 def test_rewind_points_lists_answer_and_followups(tmp_path):
     from local_harness.events.log import USER_MESSAGE
+
     log = EventLog(tmp_path / "e.db")
     rid = log.create_run("first task")
     log.append(rid, MODEL_CALL, {"call_index": 0})
@@ -81,6 +82,7 @@ def test_rewind_points_lists_answer_and_followups(tmp_path):
 
 def test_rewind_archives_tail_and_truncates(tmp_path):
     from local_harness.events.log import USER_MESSAGE
+
     log = EventLog(tmp_path / "e.db")
     rid = log.create_run("task")
     log.append(rid, MODEL_CALL, {"call_index": 0})
@@ -140,7 +142,7 @@ def test_falls_back_when_the_filesystem_refuses_wal(tmp_path, monkeypatch):
     monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: NoShm(real_connect(*a, **k)))
     log = EventLog(tmp_path / "e.db")
     assert log.journal_mode.lower() == "delete"  # degraded, not dead
-    rid = log.create_run("task")                 # …and still a working event log
+    rid = log.create_run("task")  # …and still a working event log
     log.append(rid, MODEL_CALL, {"call_index": 0})
     assert len(log.events(rid)) == 2
 

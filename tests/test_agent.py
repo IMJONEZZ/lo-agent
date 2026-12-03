@@ -48,19 +48,23 @@ async def test_three_step_task(tmp_path):
 
 async def test_continue_a_finished_run(tmp_path):
     log = EventLog(tmp_path / "e.db")
-    script = {1: chat_response(content="First answer."),
-              2: chat_response(content="Second answer, following up."),
-              424242: chat_response(content="probe")}
+    script = {
+        1: chat_response(content="First answer."),
+        2: chat_response(content="Second answer, following up."),
+        424242: chat_response(content="probe"),
+    }
     r1 = await make_agent(MockLlamaCpp(script=script), log).run("first question")
     assert r1.status == "completed" and r1.answer == "First answer."
 
     # continue the SAME conversation with a follow-up
     r2 = await make_agent(MockLlamaCpp(script=script), log).continue_run(
-        r1.run_id, "a follow-up question")
-    assert r2.run_id == r1.run_id                       # same run, not a new one
+        r1.run_id, "a follow-up question"
+    )
+    assert r2.run_id == r1.run_id  # same run, not a new one
     assert r2.answer == "Second answer, following up."
 
     from local_harness.events.log import USER_MESSAGE
+
     follow = log.events(r1.run_id, type=USER_MESSAGE)
     assert follow and follow[-1].payload["content"] == "a follow-up question"
     assert log.run(r1.run_id).status == "completed"
@@ -75,19 +79,27 @@ async def test_streaming_recovers_logprobs_on_llamacpp(tmp_path):
     confidence signals survive streaming."""
     from local_harness.agent.tools import builtin_tools
     from local_harness.signals.policies import StepPolicy
+
     log = EventLog(tmp_path / "e.db")
     caps = Capabilities(server="llama.cpp", seed=True, logprobs=True)  # stream_logprobs=False
     streamed = []
-    client = OpenAICompatClient("http://t", "m",
-                                transport=MockLlamaCpp(script={1: chat_response(content="hi")}).transport())
+    client = OpenAICompatClient(
+        "http://t", "m", transport=MockLlamaCpp(script={1: chat_response(content="hi")}).transport()
+    )
     # a policy is the consumer that triggers the seeded logprob re-pass
-    agent = Agent(client, ToolRegistry(builtin_tools()), log, capabilities=caps, base_seed=1,
-                  policy=StepPolicy(min_mean_logprob=-99.0),  # never resamples, just needs logprobs
-                  on_token=lambda kind, text: streamed.append(kind))
+    agent = Agent(
+        client,
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=caps,
+        base_seed=1,
+        policy=StepPolicy(min_mean_logprob=-99.0),  # never resamples, just needs logprobs
+        on_token=lambda kind, text: streamed.append(kind),
+    )
     result = await agent.run("say hi")
 
     assert result.answer == "hi"
-    assert "content" in streamed                      # tokens streamed live
+    assert "content" in streamed  # tokens streamed live
     call = log.events(result.run_id, type=MODEL_CALL)[0]
     assert call.payload["logprob_summary"] is not None  # logprobs recovered despite streaming
 
@@ -99,20 +111,27 @@ def test_interrupted_tool_calls_are_closed_before_a_new_user_turn(tmp_path):
     log = EventLog(tmp_path / "e.db")
     agent = make_agent(MockLlamaCpp(script={}), log)
     run_id = log.create_run("compute something")
-    log.append(run_id, MODEL_CALL, {"call_index": 0, "response": chat_response(
-        tool_calls=[("c1", "calculator", '{"expression": "1+1"}')])})
+    log.append(
+        run_id,
+        MODEL_CALL,
+        {
+            "call_index": 0,
+            "response": chat_response(tool_calls=[("c1", "calculator", '{"expression": "1+1"}')]),
+        },
+    )
     from local_harness.events.log import USER_MESSAGE
+
     log.append(run_id, USER_MESSAGE, {"content": "never mind — new question"})
 
     messages, _, pending = agent._reconstruct(run_id, "compute something")
 
     roles = [m.role for m in messages]
     i = roles.index("assistant")
-    assert roles[i + 1] == "tool"                      # the pair is closed
+    assert roles[i + 1] == "tool"  # the pair is closed
     assert messages[i + 1].tool_call_id == "c1"
     assert "never ran" in messages[i + 1].content
-    assert roles[i + 2] == "user"                      # then the new turn
-    assert not pending                                 # nothing left to execute
+    assert roles[i + 2] == "user"  # then the new turn
+    assert not pending  # nothing left to execute
 
 
 async def test_crash_then_resume(tmp_path):
@@ -217,19 +236,26 @@ class _PickyTransport(httpx.AsyncBaseTransport):
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         import json
+
         body = json.loads(request.content) if request.content else {}
         if "logprobs" in body or "seed" in body:
             self.saw_logprobs = True
             return httpx.Response(400, json={"error": "logprobs unsupported"})
         if body.get("stream"):  # the agent always streams now
-            sse = ('data: {"choices":[{"index":0,"delta":{"content":"done"}}]}\n\n'
-                   'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
-                   'data: [DONE]\n\n')
+            sse = (
+                'data: {"choices":[{"index":0,"delta":{"content":"done"}}]}\n\n'
+                'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+                "data: [DONE]\n\n"
+            )
             return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
         msg = {"role": "assistant", "content": "done", "tool_calls": None}
-        return httpx.Response(200, json={
-            "choices": [{"index": 0, "message": msg, "finish_reason": "stop"}],
-            "usage": {"prompt_tokens": 3, "completion_tokens": 1}})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"index": 0, "message": msg, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 1},
+            },
+        )
 
 
 async def test_agent_degrades_when_server_rejects_logprobs(tmp_path):
@@ -239,12 +265,18 @@ async def test_agent_degrades_when_server_rejects_logprobs(tmp_path):
     notices: list[str] = []
     # caps say logprobs/seed are supported (a false-positive probe), so the agent
     # sends them; the run must still complete by stripping them on the 400.
-    agent = Agent(client, ToolRegistry(builtin_tools()), log,
-                  capabilities=Capabilities(server="generic", seed=True, logprobs=True),
-                  base_seed=1, max_steps=3, on_notice=notices.append)
+    agent = Agent(
+        client,
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=Capabilities(server="generic", seed=True, logprobs=True),
+        base_seed=1,
+        max_steps=3,
+        on_notice=notices.append,
+    )
     result = await agent.run("say hello")
     assert result.status == "completed" and result.answer == "done"
-    assert transport.saw_logprobs            # it really did reject the first body
+    assert transport.saw_logprobs  # it really did reject the first body
     assert notices and "logprobs" in notices[0]
 
 
@@ -259,25 +291,46 @@ class _BodyRecorder(httpx.AsyncBaseTransport):
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         import json
+
         body = json.loads(request.content)
         self.bodies.append(body)
         self.n += 1
         if body.get("stream"):
             if self.n == 1:
-                chunks = [{"choices": [{"index": 0, "delta": {"tool_calls": [
-                    {"index": 0, "id": "c1", "function": {
-                        "name": "calculator", "arguments": '{"expression":"6*7"}'}}]},
-                    "finish_reason": None}]},
-                    {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}]
+                chunks = [
+                    {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "tool_calls": [
+                                        {
+                                            "index": 0,
+                                            "id": "c1",
+                                            "function": {
+                                                "name": "calculator",
+                                                "arguments": '{"expression":"6*7"}',
+                                            },
+                                        }
+                                    ]
+                                },
+                                "finish_reason": None,
+                            }
+                        ]
+                    },
+                    {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+                ]
             else:
-                chunks = [{"choices": [{"index": 0, "delta": {"content": "42."},
-                                        "finish_reason": None}]},
-                          {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]
+                chunks = [
+                    {"choices": [{"index": 0, "delta": {"content": "42."}, "finish_reason": None}]},
+                    {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+                ]
             text = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
             return httpx.Response(200, text=text, headers={"content-type": "text/event-stream"})
         msg = {"role": "assistant", "content": "42.", "tool_calls": None}
-        return httpx.Response(200, json={"choices": [
-            {"index": 0, "message": msg, "finish_reason": "stop"}]})
+        return httpx.Response(
+            200, json={"choices": [{"index": 0, "message": msg, "finish_reason": "stop"}]}
+        )
 
 
 async def test_never_streams_logprobs_with_tools(tmp_path):
@@ -287,11 +340,17 @@ async def test_never_streams_logprobs_with_tools(tmp_path):
     client = OpenAICompatClient("http://vllm", "m", transport=rec)
     caps = Capabilities(server="vllm", seed=True, logprobs=True, stream_logprobs=True)
     log = EventLog(tmp_path / "e.db")
-    agent = Agent(client, ToolRegistry(builtin_tools()), log, capabilities=caps,
-                  base_seed=1, max_steps=4, on_token=lambda k, t: None)
+    agent = Agent(
+        client,
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=caps,
+        base_seed=1,
+        max_steps=4,
+        on_token=lambda k, t: None,
+    )
     await agent.run("What is 6*7? Use the calculator.")
-    bad = [b for b in rec.bodies
-           if b.get("stream") and b.get("logprobs") and b.get("tools")]
+    bad = [b for b in rec.bodies if b.get("stream") and b.get("logprobs") and b.get("tools")]
     assert not bad, "must never stream logprobs+tools together"
 
 
@@ -299,9 +358,7 @@ async def test_agent_requests_post_sampling_probs_when_supported(tmp_path):
     log = EventLog(tmp_path / "e.db")
     mock = MockLlamaCpp(script=SCRIPT, post_sampling=True)
     client = OpenAICompatClient("http://test", "test-model", transport=mock.transport())
-    caps = Capabilities(
-        server="llama.cpp", seed=True, logprobs=True, post_sampling_probs=True
-    )
+    caps = Capabilities(server="llama.cpp", seed=True, logprobs=True, post_sampling_probs=True)
     agent = Agent(client, ToolRegistry(builtin_tools()), log, capabilities=caps, base_seed=1)
     result = await agent.run("compute (2+3) then multiply by 7")
 
@@ -310,10 +367,7 @@ async def test_agent_requests_post_sampling_probs_when_supported(tmp_path):
     calls = log.events(result.run_id, type=MODEL_CALL)
     # signals were computed from prob-shaped fields and carry provenance
     assert all(c.payload["logprob_summary"]["post_sampling"] is True for c in calls)
-    assert all(
-        abs(c.payload["logprob_summary"]["mean_logprob"] - (-0.275)) < 1e-9
-        for c in calls
-    )
+    assert all(abs(c.payload["logprob_summary"]["mean_logprob"] - (-0.275)) < 1e-9 for c in calls)
 
 
 async def test_agent_skips_post_sampling_probs_when_unsupported(tmp_path):
@@ -335,14 +389,21 @@ async def test_per_agent_model_override(tmp_path):
 
     mock = MockLlamaCpp(script=script)
     client = OpenAICompatClient("http://test", "primary", transport=mock.transport())
-    await Agent(client, ToolRegistry(builtin_tools()), log, capabilities=TIER1_CAPS,
-                base_seed=1).run("hi")
+    await Agent(
+        client, ToolRegistry(builtin_tools()), log, capabilities=TIER1_CAPS, base_seed=1
+    ).run("hi")
     assert mock.chat_bodies[-1]["model"] == "primary"
 
     mock2 = MockLlamaCpp(script=script)
     client2 = OpenAICompatClient("http://test", "primary", transport=mock2.transport())
-    await Agent(client2, ToolRegistry(builtin_tools()), log, capabilities=TIER1_CAPS,
-                base_seed=1, model="planner").run("hi")
+    await Agent(
+        client2,
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=TIER1_CAPS,
+        base_seed=1,
+        model="planner",
+    ).run("hi")
     assert mock2.chat_bodies[-1]["model"] == "planner"
 
 
@@ -361,8 +422,7 @@ async def test_final_step_warning_lets_the_model_land(tmp_path):
     assert result.answer == "The answer is 35."
     # injected as a user turn on exactly the final budgeted call
     final_msgs = mock.chat_bodies[-1]["messages"]
-    assert any(m["role"] == "user" and m.get("content") == FINAL_STEP_NOTE
-               for m in final_msgs)
+    assert any(m["role"] == "user" and m.get("content") == FINAL_STEP_NOTE for m in final_msgs)
     for body in mock.chat_bodies[:-1]:
         assert all(m.get("content") != FINAL_STEP_NOTE for m in body["messages"])
 
@@ -377,8 +437,7 @@ async def test_max_steps_still_fails_if_the_model_keeps_calling(tmp_path):
     result = await agent.run("compute (2+3) then multiply by 7")
 
     assert result.status == "max_steps"
-    assert any(m.get("content") == FINAL_STEP_NOTE
-               for m in mock.chat_bodies[-1]["messages"])
+    assert any(m.get("content") == FINAL_STEP_NOTE for m in mock.chat_bodies[-1]["messages"])
 
 
 def _tool_turn(i: int) -> dict:
@@ -390,9 +449,11 @@ def _noted_calls(log: EventLog, run_id: str) -> list[int]:
     from local_harness.events.log import USER_MESSAGE
 
     events = log.events(run_id)
-    return [next(e.payload["call_index"] for e in events[i:] if e.type == MODEL_CALL)
-            for i, ev in enumerate(events)
-            if ev.type == USER_MESSAGE and ev.payload.get("source") == "harness"]
+    return [
+        next(e.payload["call_index"] for e in events[i:] if e.type == MODEL_CALL)
+        for i, ev in enumerate(events)
+        if ev.type == USER_MESSAGE and ev.payload.get("source") == "harness"
+    ]
 
 
 async def test_step_budget_counts_from_each_turns_start(tmp_path):
@@ -402,9 +463,13 @@ async def test_step_budget_counts_from_each_turns_start(tmp_path):
     from local_harness.agent.loop import FINAL_STEP_NOTE
     from local_harness.events.log import USER_MESSAGE
 
-    script = {1: _tool_turn(1), 2: chat_response(content="first"),
-              3: _tool_turn(3), 4: chat_response(content="second"),
-              5: chat_response(content="third")}
+    script = {
+        1: _tool_turn(1),
+        2: chat_response(content="first"),
+        3: _tool_turn(3),
+        4: chat_response(content="second"),
+        5: chat_response(content="third"),
+    }
     log = EventLog(tmp_path / "e.db")
     agent = make_agent(MockLlamaCpp(script=script), log)
     agent.max_steps = 2
@@ -419,18 +484,28 @@ async def test_step_budget_counts_from_each_turns_start(tmp_path):
     assert [c.payload["seed"] for c in calls] == [1, 2, 3, 4, 5]
     # the note lands on each turn's own last budgeted call: call_index 1 and 3
     assert _noted_calls(log, r1.run_id) == [1, 3]
-    sources = [(e.payload.get("source"), e.payload["content"])
-               for e in log.events(r1.run_id, type=USER_MESSAGE)]
-    assert sources == [("harness", FINAL_STEP_NOTE), ("user", "q2"),
-                       ("harness", FINAL_STEP_NOTE), ("user", "q3")]
+    sources = [
+        (e.payload.get("source"), e.payload["content"])
+        for e in log.events(r1.run_id, type=USER_MESSAGE)
+    ]
+    assert sources == [
+        ("harness", FINAL_STEP_NOTE),
+        ("user", "q2"),
+        ("harness", FINAL_STEP_NOTE),
+        ("user", "q3"),
+    ]
 
 
 async def test_resume_keeps_the_interrupted_turns_budget(tmp_path):
     """A crash mid-turn resumes with what that turn had left, counted from the
     turn's first call: not from the resume point, and not from the start of
     the conversation."""
-    script = {1: chat_response(content="first"),
-              2: _tool_turn(2), 3: _tool_turn(3), 4: chat_response(content="second")}
+    script = {
+        1: chat_response(content="first"),
+        2: _tool_turn(2),
+        3: _tool_turn(3),
+        4: chat_response(content="second"),
+    }
     log = EventLog(tmp_path / "e.db")
     r1 = await make_agent(MockLlamaCpp(script=script), log).run("q1")
 
@@ -482,6 +557,8 @@ async def test_peer_messages_are_tagged_as_peer(tmp_path):
     box = ["[message from agent ab] found it"]
     agent.inbox = lambda: ([box.pop(0)] if box else [])
     result = await agent.run("do a thing")
-    tagged = [(e.payload["content"], e.payload.get("source"))
-              for e in log.events(result.run_id, type=USER_MESSAGE)]
+    tagged = [
+        (e.payload["content"], e.payload.get("source"))
+        for e in log.events(result.run_id, type=USER_MESSAGE)
+    ]
     assert tagged == [("[message from agent ab] found it", "peer")]

@@ -65,8 +65,13 @@ class AgentPreset:
     model: str | None = None  # per-agent model override; None → the client's model
 
     def permissions(self, approver=None) -> Permissions:
-        return Permissions(allow=list(self.allow), ask=list(self.ask), deny=list(self.deny),
-                           default=self.default, approver=approver)
+        return Permissions(
+            allow=list(self.allow),
+            ask=list(self.ask),
+            deny=list(self.deny),
+            default=self.default,
+            approver=approver,
+        )
 
     def exposed(self) -> set[str] | None:
         return set(self.tools) if self.tools is not None else None
@@ -80,24 +85,52 @@ _MAX = int(_CAP) if _CAP else None
 
 PRESETS: dict[str, AgentPreset] = {
     "build": AgentPreset(
-        "build", _BUILD_PROMPT, SamplingParams(temperature=0.2, max_tokens=_MAX),
-        allow=_READ_TOOLS + ["memory"], default="ask"),
+        "build",
+        _BUILD_PROMPT,
+        SamplingParams(temperature=0.2, max_tokens=_MAX),
+        allow=_READ_TOOLS + ["memory"],
+        default="ask",
+    ),
     "plan": AgentPreset(
-        "plan", _PLAN_PROMPT, SamplingParams(temperature=0.1, max_tokens=_MAX),
-        allow=_READ_TOOLS, deny=["write_file", "edit_file", "apply_patch", "bash", "webfetch", "web_search"],
-        default="deny", tools=_READ_TOOLS),
+        "plan",
+        _PLAN_PROMPT,
+        SamplingParams(temperature=0.1, max_tokens=_MAX),
+        allow=_READ_TOOLS,
+        deny=["write_file", "edit_file", "apply_patch", "bash", "webfetch", "web_search"],
+        default="deny",
+        tools=_READ_TOOLS,
+    ),
     "explore": AgentPreset(
-        "explore", _EXPLORE_PROMPT, SamplingParams(temperature=0.2, max_tokens=_MAX),
-        allow=_READ_TOOLS, default="deny", tools=_READ_TOOLS),
+        "explore",
+        _EXPLORE_PROMPT,
+        SamplingParams(temperature=0.2, max_tokens=_MAX),
+        allow=_READ_TOOLS,
+        default="deny",
+        tools=_READ_TOOLS,
+    ),
     "review": AgentPreset(
-        "review", _REVIEW_PROMPT, SamplingParams(temperature=0.1, max_tokens=_MAX),
-        allow=_READ_TOOLS, default="deny", tools=_READ_TOOLS),
+        "review",
+        _REVIEW_PROMPT,
+        SamplingParams(temperature=0.1, max_tokens=_MAX),
+        allow=_READ_TOOLS,
+        default="deny",
+        tools=_READ_TOOLS,
+    ),
     "security-review": AgentPreset(
-        "security-review", _SECURITY_PROMPT, SamplingParams(temperature=0.1, max_tokens=_MAX),
-        allow=_READ_TOOLS, default="deny", tools=_READ_TOOLS),
+        "security-review",
+        _SECURITY_PROMPT,
+        SamplingParams(temperature=0.1, max_tokens=_MAX),
+        allow=_READ_TOOLS,
+        default="deny",
+        tools=_READ_TOOLS,
+    ),
     "general": AgentPreset(
-        "general", _BUILD_PROMPT, SamplingParams(temperature=0.3, max_tokens=_MAX),
-        allow=_READ_TOOLS + ["memory"], default="ask"),
+        "general",
+        _BUILD_PROMPT,
+        SamplingParams(temperature=0.3, max_tokens=_MAX),
+        allow=_READ_TOOLS + ["memory"],
+        default="ask",
+    ),
 }
 
 
@@ -188,9 +221,14 @@ def _preset_from_meta(name: str, meta: dict, body: str) -> AgentPreset:
         tools = list(_READ_TOOLS) if read_only else None
     default = str(meta.get("default") or ("deny" if read_only else "ask"))
     return AgentPreset(
-        name, str(prompt), sampling,
-        allow=allow, ask=(_tools(meta, "ask") or []), deny=deny,
-        default=default, tools=tools,
+        name,
+        str(prompt),
+        sampling,
+        allow=allow,
+        ask=(_tools(meta, "ask") or []),
+        deny=deny,
+        default=default,
+        tools=tools,
         model=(str(meta["model"]) if meta.get("model") else None),
     )
 

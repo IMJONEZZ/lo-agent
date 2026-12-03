@@ -25,6 +25,7 @@ CAPS = Capabilities(server="llama.cpp", seed=True, logprobs=True)
 def _coordinator_handler():
     """A lead that fans out two subtasks then synthesizes; workers answer directly.
     Returns plain JSON (the test factory disables streaming)."""
+
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/v1/models":
@@ -37,12 +38,19 @@ def _coordinator_handler():
         msgs = body["messages"]
         first_user = next((m["content"] for m in msgs if m["role"] == "user"), "") or ""
         last = msgs[-1]
-        if first_user.startswith("subtask"):                       # a worker
+        if first_user.startswith("subtask"):  # a worker
             return httpx.Response(200, json=chat_response(content=f"finished {first_user}"))
         if last["role"] == "tool" and "worker" in (last.get("content") or ""):  # lead, post-gather
-            return httpx.Response(200, json=chat_response(content="Synthesized: both workers done."))
-        return httpx.Response(200, json=chat_response(  # lead, first step: fan out
-            tool_calls=[("c1", "spawn_agents", '{"tasks": ["subtask A", "subtask B"]}')]))
+            return httpx.Response(
+                200, json=chat_response(content="Synthesized: both workers done.")
+            )
+        return httpx.Response(
+            200,
+            json=chat_response(  # lead, first step: fan out
+                tool_calls=[("c1", "spawn_agents", '{"tasks": ["subtask A", "subtask B"]}')]
+            ),
+        )
+
     return handler
 
 
@@ -53,8 +61,16 @@ def _coordinator_manager(tmp_path):
 
     def factory(on_token, on_tool, on_notice, preset=None):
         client = OpenAICompatClient("http://t", "test-model", transport=transport)
-        return Agent(client, ToolRegistry(builtin_tools()), log, capabilities=CAPS,
-                     base_seed=1, on_token=None, on_tool=on_tool, on_notice=on_notice)
+        return Agent(
+            client,
+            ToolRegistry(builtin_tools()),
+            log,
+            capabilities=CAPS,
+            base_seed=1,
+            on_token=None,
+            on_tool=on_tool,
+            on_notice=on_notice,
+        )
 
     return SessionManager(bus, factory), bus
 
@@ -90,7 +106,7 @@ async def test_inbox_delivery_and_resolution(tmp_path):
         assert mgr.deliver_message(rid[:8], "abc12345", "found the root cause") is True  # prefix ok
         drained = mgr._drain_inbox(rid)
         assert drained and "found the root cause" in drained[0] and "abc12345" in drained[0]
-        assert mgr._drain_inbox(rid) == []                       # drained once
+        assert mgr._drain_inbox(rid) == []  # drained once
         assert mgr.deliver_message("nonexistent", "x", "y") is False
     finally:
         mgr._tasks[rid].cancel()
@@ -98,11 +114,14 @@ async def test_inbox_delivery_and_resolution(tmp_path):
 
 async def test_loop_injects_inbox_messages():
     client = OpenAICompatClient(
-        "http://x", "test-model",
-        transport=MockLlamaCpp(script={1: chat_response(content="ack")}).transport())
+        "http://x",
+        "test-model",
+        transport=MockLlamaCpp(script={1: chat_response(content="ack")}).transport(),
+    )
     log = EventLog(":memory:")
-    agent = Agent(client, ToolRegistry([]), log, capabilities=Capabilities(),
-                  base_seed=1, max_steps=3)
+    agent = Agent(
+        client, ToolRegistry([]), log, capabilities=Capabilities(), base_seed=1, max_steps=3
+    )
     box = ["peer says hi"]
     agent.inbox = lambda: ([box.pop(0)] if box else [])
     result = await agent.run("do a thing")
@@ -115,8 +134,16 @@ def test_daemon_requires_tmux(monkeypatch):
     import argparse
 
     from local_harness.cli import main as cli
+
     monkeypatch.setattr("shutil.which", lambda _name: None)  # tmux absent
-    args = argparse.Namespace(action="start", host="127.0.0.1", port=8099, db="x.db",
-                              url="http://localhost:8080", model="", approval="auto")
+    args = argparse.Namespace(
+        action="start",
+        host="127.0.0.1",
+        port=8099,
+        db="x.db",
+        url="http://localhost:8080",
+        model="",
+        approval="auto",
+    )
     with pytest.raises(SystemExit):
         cli.cmd_daemon(args)

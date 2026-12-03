@@ -33,9 +33,18 @@ def _decoder_layers(model):
     raise ValueError("could not locate decoder layers on this model")
 
 
-def fit_causal_lens(model, tokenizer, prompts, *, source_layers=None, target_layer=None,
-                    dim_batch: int = 8, max_seq_len: int = 128, skip_first: int = SKIP_FIRST,
-                    device: str = "cpu"):
+def fit_causal_lens(
+    model,
+    tokenizer,
+    prompts,
+    *,
+    source_layers=None,
+    target_layer=None,
+    dim_batch: int = 8,
+    max_seq_len: int = 128,
+    skip_first: int = SKIP_FIRST,
+    device: str = "cpu",
+):
     """Fit the exact causal lens. Returns a JacobianLensGGUF (fit_method='jacobian').
 
     Estimator (Anthropic reference): for each output dim, inject a one-hot
@@ -69,6 +78,7 @@ def fit_causal_lens(model, tokenizer, prompts, *, source_layers=None, target_lay
                 t.retain_grad()
             captured[idx] = t
             return out
+
         return fn
 
     handles = [layers[i].register_forward_hook(_hook(i)) for i in range(n_layers)]
@@ -77,18 +87,22 @@ def fit_causal_lens(model, tokenizer, prompts, *, source_layers=None, target_lay
     n_done = 0
     try:
         for text in prompts:
-            ids = tokenizer(text, return_tensors="pt", truncation=True,
-                            max_length=max_seq_len)["input_ids"].to(device) \
-                if not isinstance(tokenizer, _CallableTok) else tokenizer(text, max_seq_len, device)
+            ids = (
+                tokenizer(text, return_tensors="pt", truncation=True, max_length=max_seq_len)[
+                    "input_ids"
+                ].to(device)
+                if not isinstance(tokenizer, _CallableTok)
+                else tokenizer(text, max_seq_len, device)
+            )
             T = ids.shape[1]
             if T <= skip_first + 1:
                 continue
             captured.clear()
             model(ids)  # populate hooks, build graph
-            h_final = captured[target]                      # [1, T, d]
+            h_final = captured[target]  # [1, T, d]
             valid = slice(skip_first, T - 1)
             for l in src:
-                hrms[l] += float(captured[l][0, valid].pow(2).mean().sqrt().item() * (d ** 0.5))
+                hrms[l] += float(captured[l][0, valid].pow(2).mean().sqrt().item() * (d**0.5))
             # backprop dim by dim
             for l in src:
                 Jl = np.zeros((d, d), np.float64)
@@ -114,8 +128,14 @@ def fit_causal_lens(model, tokenizer, prompts, *, source_layers=None, target_lay
         raise ValueError("no prompts long enough to fit")
     jacobians = {l: (jac_sum[l] / n_done).astype(np.float32) for l in src}
     h_rms = {l: hrms[l] / n_done for l in src}
-    return JacobianLensGGUF(jacobians, d_model=d, n_prompts=n_done, target_layer=target,
-                            fit_method="jacobian", h_rms=h_rms)
+    return JacobianLensGGUF(
+        jacobians,
+        d_model=d,
+        n_prompts=n_done,
+        target_layer=target,
+        fit_method="jacobian",
+        h_rms=h_rms,
+    )
 
 
 class _CallableTok:

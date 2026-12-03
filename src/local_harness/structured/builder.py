@@ -140,8 +140,11 @@ def rule(name: str) -> G:
 def json_schema(schema_or_model: Any, name: str = "json", description: str = "") -> Skill:
     """A JSON-constrained skill from a JSON-schema dict or a Pydantic model.
     JSON rides the server's json_schema / guided_json path (and the validator)."""
-    schema = (schema_or_model.model_json_schema()
-              if hasattr(schema_or_model, "model_json_schema") else schema_or_model)
+    schema = (
+        schema_or_model.model_json_schema()
+        if hasattr(schema_or_model, "model_json_schema")
+        else schema_or_model
+    )
     return Skill(name=name, description=description, json_schema=schema)
 
 
@@ -153,5 +156,5 @@ _DIGIT = regex(r"[0-9]")
 INT = optional("-") + _DIGIT + zero_or_more(_DIGIT)
 FLOAT = INT + lit(".") + _DIGIT + zero_or_more(_DIGIT)
 BOOL = choice("true", "false")
-WORD = regex(r"[a-zA-Z][a-zA-Z]*")          # a char-class sequence — GBNF-safe
-REST_OF_LINE = regex(r"[^\n][^\n]*")        # char classes — GBNF-safe
+WORD = regex(r"[a-zA-Z][a-zA-Z]*")  # a char-class sequence — GBNF-safe
+REST_OF_LINE = regex(r"[^\n][^\n]*")  # char classes — GBNF-safe

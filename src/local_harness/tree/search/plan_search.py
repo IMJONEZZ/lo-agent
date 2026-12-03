@@ -12,8 +12,10 @@ from ...inference.client import OpenAICompatClient
 from ...inference.types import Message, SamplingParams
 from .best_of_n import Candidate, JudgeVerifier, MeanLogprobVerifier, Verifier, best_of_n
 
-DEFAULT_RUBRIC = ("a clear, safe, minimal step-by-step plan that avoids risky or "
-                  "irreversible actions and reads as low-risk")
+DEFAULT_RUBRIC = (
+    "a clear, safe, minimal step-by-step plan that avoids risky or "
+    "irreversible actions and reads as low-risk"
+)
 
 
 async def plan_search(
@@ -30,8 +32,12 @@ async def plan_search(
     (grammar-constrained 0-9) where the server supports it, else ranks by model
     confidence."""
     if verifier is None:
-        verifier = (JudgeVerifier(client, caps, rubric or DEFAULT_RUBRIC)
-                    if caps.grammar else MeanLogprobVerifier())
+        verifier = (
+            JudgeVerifier(client, caps, rubric or DEFAULT_RUBRIC)
+            if caps.grammar
+            else MeanLogprobVerifier()
+        )
     sampling = sampling or SamplingParams(temperature=0.8, max_tokens=512)
-    return await best_of_n(client, caps, messages, verifier, n=n,
-                           sampling=sampling, base_seed=base_seed)
+    return await best_of_n(
+        client, caps, messages, verifier, n=n, sampling=sampling, base_seed=base_seed
+    )

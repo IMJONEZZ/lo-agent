@@ -44,12 +44,14 @@ def create_app(engine: ProxyEngine) -> Starlette:
         return JSONResponse(await engine.forward_models())
 
     async def health(request: Request):
-        return JSONResponse({
-            "status": "ok",
-            "upstream": engine.cfg.upstream_url,
-            "model": engine.client.model,
-            "capabilities": engine.caps.to_dict(),
-        })
+        return JSONResponse(
+            {
+                "status": "ok",
+                "upstream": engine.cfg.upstream_url,
+                "model": engine.client.model,
+                "capabilities": engine.caps.to_dict(),
+            }
+        )
 
     @asynccontextmanager
     async def lifespan(app):

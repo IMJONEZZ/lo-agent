@@ -38,11 +38,12 @@ from .skills.skill import Skill
 class Intervention:
     """One knob to turn on a tuned replay. Combine system_prompt (prompt-opt) and
     skill (guidance/grammar) freely — the goal explicitly wants both."""
+
     label: str
-    system_prompt: str | None = None   # prompt optimization: override the instruction
-    skill: Skill | None = None         # guidance/grammar: constrain the answer
-    extra_body: dict | None = None     # raw body params (samplers, bias, …)
-    seed: int | None = None            # override the seed (default: keep the logged one)
+    system_prompt: str | None = None  # prompt optimization: override the instruction
+    skill: Skill | None = None  # guidance/grammar: constrain the answer
+    extra_body: dict | None = None  # raw body params (samplers, bias, …)
+    seed: int | None = None  # override the seed (default: keep the logged one)
     # Rung 6: an activation-level counterfactual — re-generate the fork step's
     # prompt through a lens service with these J-space edits (steer/ablate/swap
     # specs, service form). Held-fixed seed → deterministic. Mutually exclusive
@@ -60,15 +61,18 @@ class TunedReplayReport:
     tuned: str
     changed: bool
     grammar_status: str | None = None  # native | emulated | unavailable (if a skill was used)
-    valid: bool | None = None          # did the tuned output satisfy the skill grammar/schema
+    valid: bool | None = None  # did the tuned output satisfy the skill grammar/schema
     attempts: int = 1
 
     def summary(self) -> str:
         lines = [
             f"tuned replay {self.run_id} @ call {self.fork_index} — intervention: {self.intervention}",
             f"  changed: {self.changed}"
-            + (f" · grammar: {self.grammar_status} · valid: {self.valid}"
-               if self.grammar_status else ""),
+            + (
+                f" · grammar: {self.grammar_status} · valid: {self.valid}"
+                if self.grammar_status
+                else ""
+            ),
             f"  original: {self.original[:200]!r}",
             f"  tuned:    {self.tuned[:200]!r}",
         ]
@@ -107,17 +111,28 @@ async def _replay_jlens(intervention, run_id, fork_index, original, payload):
         raise ValueError("jlens intervention needs lens_url")
     prompt = _messages_to_prompt(payload["request_body"])
     async with httpx.AsyncClient(timeout=600) as c:
-        r = await c.post(intervention.lens_url.rstrip("/") + "/lens/generate", json={
-            "prompt": prompt, "n_predict": 64,
-            "interventions": intervention.jlens, "compare": True,
-            "sampling": {"greedy": True}})
+        r = await c.post(
+            intervention.lens_url.rstrip("/") + "/lens/generate",
+            json={
+                "prompt": prompt,
+                "n_predict": 64,
+                "interventions": intervention.jlens,
+                "compare": True,
+                "sampling": {"greedy": True},
+            },
+        )
         r.raise_for_status()
         out = r.json()
     tuned = out["steered"]["text"]
     baseline = out.get("baseline", {}).get("text", original)
     return TunedReplayReport(
-        run_id=run_id, fork_index=fork_index, intervention=intervention.label,
-        original=baseline, tuned=tuned, changed=(tuned != baseline))
+        run_id=run_id,
+        fork_index=fork_index,
+        intervention=intervention.label,
+        original=baseline,
+        tuned=tuned,
+        changed=(tuned != baseline),
+    )
 
 
 async def replay_tuned(
@@ -160,6 +175,7 @@ async def replay_tuned(
     if skill is not None:
         from .logits.grammar_stage import GrammarStage
         from .logits.pipeline import LogitPipeline
+
         plan = LogitPipeline().add(GrammarStage(skill)).resolve(caps)
         body.update(plan.body_params)
         st = plan.status_of("grammar")
@@ -189,7 +205,13 @@ async def replay_tuned(
                     break
 
     return TunedReplayReport(
-        run_id=run_id, fork_index=fork_index, intervention=intervention.label,
-        original=original, tuned=tuned,
+        run_id=run_id,
+        fork_index=fork_index,
+        intervention=intervention.label,
+        original=original,
+        tuned=tuned,
         changed=tuned.strip() != original.strip(),
-        grammar_status=grammar_status, valid=valid, attempts=attempts)
+        grammar_status=grammar_status,
+        valid=valid,
+        attempts=attempts,
+    )

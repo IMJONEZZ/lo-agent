@@ -5,8 +5,21 @@ repeats, type leaves, and that everything still emits to GBNF + Lark + validates
 import pytest
 
 from local_harness.structured import (
-    G, lit, regex, select, choice, seq, one_or_more, zero_or_more, optional,
-    exactly, at_least, at_most, between, json_schema, INT, FLOAT, BOOL, WORD,
+    lit,
+    regex,
+    select,
+    one_or_more,
+    zero_or_more,
+    optional,
+    exactly,
+    at_least,
+    at_most,
+    between,
+    json_schema,
+    INT,
+    FLOAT,
+    BOOL,
+    WORD,
 )
 from local_harness.skills.skill import Skill
 
@@ -21,7 +34,7 @@ def test_select_and_operators():
     assert either.validate("yes") and either.validate("no") and not either.validate("maybe")
 
     # bare strings coerce to literals on either side of + and |
-    assert (("a: " + WORD)).validate("a: hello")
+    assert ("a: " + WORD).validate("a: hello")
 
 
 def test_quantifiers_and_bounded_repeats():
@@ -50,8 +63,12 @@ def test_type_leaves():
 
 def test_emits_to_gbnf_and_lark():
     # a structured-summary grammar like the demo's grammar intervention
-    g = (lit("PARTIES: ") + one_or_more(regex("[^\n]")) + lit("\nOUTCOME: ")
-         + select(["settled", "ongoing", "dismissed"]))
+    g = (
+        lit("PARTIES: ")
+        + one_or_more(regex("[^\n]"))
+        + lit("\nOUTCOME: ")
+        + select(["settled", "ongoing", "dismissed"])
+    )
     gbnf = g.to_gbnf()
     assert "root ::=" in gbnf
     lark = g.to_lark()
@@ -69,8 +86,11 @@ def test_skill_creation():
 
 
 def test_json_schema_builder():
-    schema = {"type": "object", "required": ["verdict"],
-              "properties": {"verdict": {"type": "string"}}}
+    schema = {
+        "type": "object",
+        "required": ["verdict"],
+        "properties": {"verdict": {"type": "string"}},
+    }
     skill = json_schema(schema, name="case")
     assert skill.json_schema == schema
     assert skill.validate_output('{"verdict": "guilty"}')

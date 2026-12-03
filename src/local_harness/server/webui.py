@@ -489,19 +489,27 @@ def index_html() -> str:
 def manifest_json() -> str:
     """Web app manifest — 'add to home screen' opens the client standalone,
     without the browser's address bar eating a phone's vertical space."""
-    return json.dumps({
-        "name": "local_harness",
-        "short_name": "lo",
-        "description": "local agent harness — sessions, live stream, approvals",
-        "start_url": "./",
-        "scope": "./",
-        "display": "standalone",
-        "orientation": "portrait-primary",
-        "background_color": _BG,
-        "theme_color": _BG,
-        "icons": [{"src": "./icon.svg", "sizes": "any",
-                   "type": "image/svg+xml", "purpose": "any maskable"}],
-    })
+    return json.dumps(
+        {
+            "name": "local_harness",
+            "short_name": "lo",
+            "description": "local agent harness — sessions, live stream, approvals",
+            "start_url": "./",
+            "scope": "./",
+            "display": "standalone",
+            "orientation": "portrait-primary",
+            "background_color": _BG,
+            "theme_color": _BG,
+            "icons": [
+                {
+                    "src": "./icon.svg",
+                    "sizes": "any",
+                    "type": "image/svg+xml",
+                    "purpose": "any maskable",
+                }
+            ],
+        }
+    )
 
 
 def icon_svg() -> str:

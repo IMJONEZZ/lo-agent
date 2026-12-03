@@ -10,10 +10,23 @@ from local_harness.skills.skill import (
 
 SKILLS_DIR = BUILTIN_SKILLS_DIR
 
-LLAMACPP = Capabilities(server="llama.cpp", seed=True, logprobs=True, grammar="gbnf",
-                        logit_bias=True, sampler_zoo={"min_p", "mirostat", "dry", "xtc"})
-VLLM = Capabilities(server="vllm", seed=True, logprobs=True, grammar="guided",
-                    logit_bias=True, sampler_zoo={"min_p", "top_k"}, parallel_n=True)
+LLAMACPP = Capabilities(
+    server="llama.cpp",
+    seed=True,
+    logprobs=True,
+    grammar="gbnf",
+    logit_bias=True,
+    sampler_zoo={"min_p", "mirostat", "dry", "xtc"},
+)
+VLLM = Capabilities(
+    server="vllm",
+    seed=True,
+    logprobs=True,
+    grammar="guided",
+    logit_bias=True,
+    sampler_zoo={"min_p", "top_k"},
+    parallel_n=True,
+)
 GENERIC = Capabilities()
 
 

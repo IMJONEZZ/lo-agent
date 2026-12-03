@@ -43,22 +43,32 @@ async def auto_skills(
         tool_seq = ", ".join(t.payload["name"] for t in tools)
         done = log.events(run.run_id, type=RUN_COMPLETED)
         answer = done[-1].payload.get("answer", "") if done else ""
-        response = await client.chat(GenerationRequest(
-            messages=[Message(role="user", content=(
-                "Write a reusable skill document (Markdown) for this kind of task, using "
-                "exactly these sections: ## Approach, ## Edge cases, ## Domain knowledge. "
-                "Be concise and concrete.\n\n"
-                f"Task: {run.task}\nTools used: {tool_seq}\nResult: {answer[:600]}"))],
-            sampling=SamplingParams(temperature=0.2, max_tokens=max_tokens, seed=1,
-                                    extra=dict(NO_THINK))))
+        response = await client.chat(
+            GenerationRequest(
+                messages=[
+                    Message(
+                        role="user",
+                        content=(
+                            "Write a reusable skill document (Markdown) for this kind of task, using "
+                            "exactly these sections: ## Approach, ## Edge cases, ## Domain knowledge. "
+                            "Be concise and concrete.\n\n"
+                            f"Task: {run.task}\nTools used: {tool_seq}\nResult: {answer[:600]}"
+                        ),
+                    )
+                ],
+                sampling=SamplingParams(
+                    temperature=0.2, max_tokens=max_tokens, seed=1, extra=dict(NO_THINK)
+                ),
+            )
+        )
         doc = response.text.strip()
         if not doc:
             continue
         path.write_text(f"# {run.task[:80]}\n\n{doc}\n")
         created.append(str(path))
         if memory is not None:
-            first = next((ln for ln in doc.splitlines() if ln.strip()
-                          and not ln.startswith("#")), "")
-            memory.store("skill", f"For '{run.task[:60]}': {first[:160]}",
-                         run_id=run.run_id)
+            first = next(
+                (ln for ln in doc.splitlines() if ln.strip() and not ln.startswith("#")), ""
+            )
+            memory.store("skill", f"For '{run.task[:60]}': {first[:160]}", run_id=run.run_id)
     return created

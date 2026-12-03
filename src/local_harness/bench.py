@@ -42,9 +42,7 @@ def _text(resp) -> str:
     return canonical_text(resp.raw["choices"][0].get("message", {}))
 
 
-async def bench_determinism(
-    client: OpenAICompatClient, caps: Capabilities
-) -> BenchResult:
+async def bench_determinism(client: OpenAICompatClient, caps: Capabilities) -> BenchResult:
     if not caps.seed:
         return BenchResult(
             "determinism",
@@ -65,9 +63,7 @@ async def bench_determinism(
             "2 seeded runs bit-identical",
             "API: nondeterministic (batch-variant kernels, no real seed)",
         )
-    return BenchResult(
-        "determinism", "FAIL", "seeded runs diverged", "API: also nondeterministic"
-    )
+    return BenchResult("determinism", "FAIL", "seeded runs diverged", "API: also nondeterministic")
 
 
 async def bench_batch_invariance(
@@ -87,9 +83,7 @@ async def bench_batch_invariance(
 
     ok = await probe_batch_invariance(client, caps, concurrency=concurrency)
     if ok is None:
-        return BenchResult(
-            "batch-invariance", "SKIP", "probe inconclusive (request error)", ""
-        )
+        return BenchResult("batch-invariance", "SKIP", "probe inconclusive (request error)", "")
     if ok:
         return BenchResult(
             "batch-invariance",
@@ -135,9 +129,7 @@ async def bench_grammar(
     )
 
 
-async def bench_uncertainty(
-    client: OpenAICompatClient, caps: Capabilities, n: int
-) -> BenchResult:
+async def bench_uncertainty(client: OpenAICompatClient, caps: Capabilities, n: int) -> BenchResult:
     """The *correct* uncertainty signal: a clear question should produce high
     sample-agreement, an open one low — distinguishable only because local sampling
     is free. (This is the signal that replaced single-logprob 'confidence'.)"""
@@ -177,9 +169,7 @@ async def bench_semantic_entropy(
     from .signals.semantic_entropy import semantic_entropy
 
     determinate = [
-        Message(
-            role="user", content="What is the capital of France? Answer in one word."
-        )
+        Message(role="user", content="What is the capital of France? Answer in one word.")
     ]
     openq = [
         Message(
@@ -190,9 +180,7 @@ async def bench_semantic_entropy(
     det = await semantic_entropy(client, caps, determinate, n=n)
     opn = await semantic_entropy(client, caps, openq, n=n)
     ok = opn.normalized > det.normalized
-    judge = (
-        "" if det.judged and opn.judged else " (lexical fallback — judge unavailable)"
-    )
+    judge = "" if det.judged and opn.judged else " (lexical fallback — judge unavailable)"
     return BenchResult(
         "semantic-entropy",
         "PASS" if ok else "INFO",
@@ -211,9 +199,7 @@ def bench_cost(capture: str | Path = "demos/frontier_cost_capture.json") -> Benc
             frontier = json.dumps(data)[:120]
         except Exception:
             pass
-    return BenchResult(
-        "cost", "INFO", "$0.00 local marginal cost", f"frontier: {frontier}"
-    )
+    return BenchResult("cost", "INFO", "$0.00 local marginal cost", f"frontier: {frontier}")
 
 
 async def run_bench(
@@ -238,18 +224,14 @@ async def run_bench(
 _MARK = {"PASS": "✓", "FAIL": "✗", "SKIP": "–", "INFO": "·"}
 
 
-def format_report(
-    results: list[BenchResult], *, model: str, server: str, tier: int
-) -> str:
+def format_report(results: list[BenchResult], *, model: str, server: str, tier: int) -> str:
     lines = [
         "lo bench — advantages as measurements",
         f"server: {server} · tier {tier} · {model}",
         "",
     ]
     for r in results:
-        lines.append(
-            f"  {_MARK.get(r.status, '?')} {r.name:<13} {r.status:<5} {r.detail}"
-        )
+        lines.append(f"  {_MARK.get(r.status, '?')} {r.name:<13} {r.status:<5} {r.detail}")
         if r.frontier:
             lines.append(f"      └ frontier: {r.frontier}")
     return "\n".join(lines)

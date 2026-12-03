@@ -80,9 +80,17 @@ def make(tmp_path, model, *, max_steps=95, caps=CAPS, code_mode=False, log=None)
             p = get_preset(preset)
             tools.permissions = p.permissions(approver=None)
             exposed = p.exposed()
-        return Agent(client, tools, log, capabilities=caps, base_seed=1, max_steps=max_steps,
-                     exposed_tools=exposed, code_mode=code_mode,
-                     sandbox=HostSandbox(str(tmp_path)))
+        return Agent(
+            client,
+            tools,
+            log,
+            capabilities=caps,
+            base_seed=1,
+            max_steps=max_steps,
+            exposed_tools=exposed,
+            code_mode=code_mode,
+            sandbox=HostSandbox(str(tmp_path)),
+        )
 
     return SessionManager(EventBus(log), factory), log
 
@@ -93,10 +101,12 @@ def tool_call(n, name="calculator", **args):
 
 def calls_goal(status="complete", summary="done"):
     """An agent that reports on the goal in its first call of every round, then answers."""
+
     def agent(body, n):
         if body["messages"][-1]["role"] == "tool":
             return chat_response(content="reported")
         return tool_call(n, "goal", status=status, summary=summary)
+
     return agent
 
 
@@ -107,12 +117,14 @@ def of(events, type):
 async def settle(mgr, timeout=10):
     """Wait for every turn and goal loop, including turns they start as they end.
     A goal that never stops fails the test here instead of hanging the suite."""
+
     async def _settle():
         while True:
             await mgr.drain()
             await asyncio.gather(*list(mgr._finalizers))
             if all(t.done() for t in mgr._tasks.values()):
                 return
+
     try:
         await asyncio.wait_for(_settle(), timeout)
     except asyncio.TimeoutError:
@@ -136,8 +148,10 @@ async def test_a_goal_that_never_finishes_stops_at_the_cap(tmp_path):
     assert [p["error"] for p in of(events, RUN_FAILED)] == ["max_steps exceeded"] * 3
     assert len(model.agent_bodies) == 3 * 2 and len(model.judge_bodies) == 3
     assert of(events, GOAL_STATUS)[-1] == {
-        "status": g.CAPPED, "round": 3,
-        "reason": "all 3 rounds were used without meeting the goal"}
+        "status": g.CAPPED,
+        "round": 3,
+        "reason": "all 3 rounds were used without meeting the goal",
+    }
     assert not mgr.is_running(run_id)
 
 
@@ -179,8 +193,11 @@ async def test_the_judge_runs_on_the_chats_model_by_default(tmp_path):
 
 async def test_the_judges_answer_is_forced_by_a_grammar_when_the_server_has_one(tmp_path):
     model = Model(judge=lambda body, n: chat_response(content="true"))
-    mgr, _ = make(tmp_path, model,
-                  caps=Capabilities(server="llama.cpp", seed=True, logprobs=True, grammar="gbnf"))
+    mgr, _ = make(
+        tmp_path,
+        model,
+        caps=Capabilities(server="llama.cpp", seed=True, logprobs=True, grammar="gbnf"),
+    )
     mgr.start_goal("say done")
     await settle(mgr)
     body = model.judge_bodies[0]
@@ -189,8 +206,10 @@ async def test_the_judges_answer_is_forced_by_a_grammar_when_the_server_has_one(
 
 
 async def test_a_complete_claim_gets_a_verdict(tmp_path):
-    model = Model(agent=calls_goal(summary="2+3 printed 5"),
-                  judge=lambda body, n: chat_response(content="met - the calculator printed 5"))
+    model = Model(
+        agent=calls_goal(summary="2+3 printed 5"),
+        judge=lambda body, n: chat_response(content="met - the calculator printed 5"),
+    )
     mgr, log = make(tmp_path, model)
     run_id = mgr.start_goal("compute 2+3")
     await settle(mgr)
@@ -198,10 +217,15 @@ async def test_a_complete_claim_gets_a_verdict(tmp_path):
     events = log.events(run_id)
     assert of(events, GOAL_CLAIM) == [{"round": 1, "kind": "complete", "summary": "2+3 printed 5"}]
     assert of(events, GOAL_JUDGE)[0]["mode"] == g.VERDICT
-    assert "The agent says the goal is complete: 2+3 printed 5" in (
-        model.judge_bodies[0]["messages"][1]["content"])
+    assert (
+        "The agent says the goal is complete: 2+3 printed 5"
+        in (model.judge_bodies[0]["messages"][1]["content"])
+    )
     assert of(events, GOAL_STATUS)[-1] == {
-        "status": g.MET, "round": 1, "reason": "the calculator printed 5"}
+        "status": g.MET,
+        "round": 1,
+        "reason": "the calculator printed 5",
+    }
 
 
 async def test_a_blocked_claim_stops_the_goal(tmp_path):
@@ -224,7 +248,9 @@ async def test_the_verify_command_decides_and_its_output_is_fed_back(tmp_path):
 
     events = log.events(run_id)
     assert [(p["exit_code"], p["output"].split()[-2:]) for p in of(events, GOAL_VERIFY)] == [
-        (1, ["run", "1"]), (0, ["run", "2"])]
+        (1, ["run", "1"]),
+        (0, ["run", "2"]),
+    ]
     round_2 = [p for p in of(events, USER_MESSAGE) if p.get("source") == "goal"][0]["content"]
     assert "This is round 2 of 150" in round_2
     assert "Feedback from the check:" in round_2 and "exited 1:" in round_2 and "run 1" in round_2
@@ -260,7 +286,10 @@ async def test_an_interrupt_during_the_judge_pauses_the_goal(tmp_path):
 
     events = log.events(run_id)
     assert of(events, GOAL_STATUS)[-1] == {
-        "status": g.PAUSED, "round": 1, "reason": "the goal was interrupted"}
+        "status": g.PAUSED,
+        "round": 1,
+        "reason": "the goal was interrupted",
+    }
     assert of(events, RUN_FAILED) == []  # the round itself had finished
     assert of(events, GOAL_JUDGE) == [] and not mgr.is_running(run_id)
 
@@ -291,7 +320,9 @@ async def test_a_failing_judge_pauses_the_goal(tmp_path):
     await settle(mgr)
     status = of(log.events(run_id), GOAL_STATUS)[-1]
     assert status["status"] == g.PAUSED
-    assert status["reason"].startswith("the judge's model call failed") and "500" in status["reason"]
+    assert (
+        status["reason"].startswith("the judge's model call failed") and "500" in status["reason"]
+    )
     assert len(model.judge_bodies) == 1  # asked once, not in a loop
 
 
@@ -321,8 +352,10 @@ async def test_a_round_that_cant_start_pauses_the_goal(tmp_path):
     events = log.events(run_id)
     assert of(events, GOAL_ROUND) == []  # never opened
     assert of(events, GOAL_STATUS)[-1] == {
-        "status": g.PAUSED, "round": 1,
-        "reason": "round 1 couldn't start: RuntimeError: upstream unreachable"}
+        "status": g.PAUSED,
+        "round": 1,
+        "reason": "round 1 couldn't start: RuntimeError: upstream unreachable",
+    }
     # the run was created for the goal, so its turn needs an end too
     assert of(events, RUN_FAILED) == [{"error": "RuntimeError: upstream unreachable"}]
     assert log.run(run_id).status == "failed"
@@ -340,8 +373,9 @@ async def test_a_goal_left_active_by_a_stopped_server_is_paused_at_startup(tmp_p
     mgr, _ = make(tmp_path, Model(), log=log)
     events = log.events(run_id)
     assert of(events, RUN_FAILED) == [{"error": "interrupted"}]
-    assert of(events, GOAL_STATUS) == [{"status": g.PAUSED, "round": 1,
-                                        "reason": "lo stopped while the goal was active"}]
+    assert of(events, GOAL_STATUS) == [
+        {"status": g.PAUSED, "round": 1, "reason": "lo stopped while the goal was active"}
+    ]
     assert log.run(run_id).status == "failed"
 
 
@@ -357,8 +391,9 @@ async def test_a_message_sent_during_a_goal_opens_the_next_round(tmp_path):
             await gate.wait()
         return chat_response(content="done")
 
-    model = Model(agent=agent, judge=lambda body, n: chat_response(
-        content="true" if n == 2 else "false"))
+    model = Model(
+        agent=agent, judge=lambda body, n: chat_response(content="true" if n == 2 else "false")
+    )
     mgr, log = make(tmp_path, model)
     run_id = mgr.start_goal("say done")
     await asyncio.wait_for(in_flight.wait(), 5)
@@ -411,8 +446,9 @@ async def test_an_interrupt_drops_queued_messages_and_says_so(tmp_path):
     await settle(mgr)
     status = of(log.events(run_id), GOAL_STATUS)[-1]
     assert status["status"] == g.PAUSED
-    assert status["reason"] == ("the goal was interrupted; 1 message sent during the goal "
-                                "wasn't delivered")
+    assert status["reason"] == (
+        "the goal was interrupted; 1 message sent during the goal " "wasn't delivered"
+    )
     assert mgr.take_queued(run_id) == ""
 
 
@@ -447,7 +483,8 @@ async def test_the_goal_tool_works_from_code_mode(tmp_path):
     assert [t["function"]["name"] for t in tools] == ["run_code"]
     assert "tools.goal(status, summary)" in tools[0]["function"]["description"]
     assert of(log.events(run_id), GOAL_CLAIM) == [
-        {"round": 1, "kind": "complete", "summary": "done"}]
+        {"round": 1, "kind": "complete", "summary": "done"}
+    ]
     assert goal_state(log.events(run_id)).status == g.MET
 
 
@@ -496,7 +533,10 @@ async def test_pause_resume_and_clear(tmp_path):
 
     summary = await mgr.goal(run_id, "pause")
     assert (summary["status"], summary["reason"], summary["running"]) == (
-        g.PAUSED, "paused by the user", False)
+        g.PAUSED,
+        "paused by the user",
+        False,
+    )
     with pytest.raises(GoalConflict):
         await mgr.goal(run_id, "pause")
 
@@ -552,8 +592,9 @@ async def test_http_goal_routes(tmp_path):
     model = Model(judge=lambda body, n: chat_response(content="true"))
     mgr, log = make(tmp_path, model)
     app = create_server_app(mgr)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
-                                 base_url="http://srv") as c:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://srv"
+    ) as c:
         r = await c.post("/session", json={"goal": {"condition": "say done", "cap": 5}})
         assert r.status_code == 200
         run_id = r.json()["run_id"]
@@ -569,8 +610,9 @@ async def test_http_goal_routes(tmp_path):
         # the reply's seq is the new goal's GOAL_SET: a client follows events after it
         assert r.json()["seq"] == [e.seq for e in log.events(run_id) if e.type == GOAL_SET][-1]
 
-        assert (await c.post(f"/session/{run_id}/goal",
-                             json={"action": "pause"})).status_code == 409
+        assert (
+            await c.post(f"/session/{run_id}/goal", json={"action": "pause"})
+        ).status_code == 409
         assert (await c.post(f"/session/{run_id}/goal", json={"condition": ""})).status_code == 400
         assert (await c.post("/session/nope/goal", json={"action": "clear"})).status_code == 404
         assert (await c.get("/session/nope/goal")).status_code == 404
@@ -588,8 +630,9 @@ async def test_http_a_message_during_a_goal_is_queued(tmp_path):
 
     mgr, _ = make(tmp_path, Model(agent=agent, judge=lambda b, n: chat_response(content="true")))
     app = create_server_app(mgr)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
-                                 base_url="http://srv") as c:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://srv"
+    ) as c:
         r = await c.post("/session", json={"goal": {"condition": "say done"}})
         run_id = r.json()["run_id"]
         await asyncio.wait_for(in_flight.wait(), 5)

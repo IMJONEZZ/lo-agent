@@ -110,9 +110,7 @@ async def test_connect_probe_never_sets_batch_invariant():
     """The connect-time probe must NOT run the load-generating batch check."""
     from mocks import MockLlamaCpp
 
-    client = OpenAICompatClient(
-        "http://x", "test-model", transport=MockLlamaCpp().transport()
-    )
+    client = OpenAICompatClient("http://x", "test-model", transport=MockLlamaCpp().transport())
     caps = await probe(client)
     assert caps.batch_invariant is None  # only `lo bench` probes it
 
@@ -203,17 +201,13 @@ async def test_semantic_entropy_separates_distinct_meanings():
     )
     client = OpenAICompatClient("http://x", "m", transport=server)
     caps = Capabilities(server="llama.cpp", seed=True)
-    res = await semantic_entropy(
-        client, caps, [Message(role="user", content="A city?")], n=3
-    )
+    res = await semantic_entropy(client, caps, [Message(role="user", content="A city?")], n=3)
     assert res.n_clusters == 3
     assert res.normalized == pytest.approx(1.0)  # log3 / log3
 
 
 async def test_semantic_entropy_open_exceeds_determinate():
-    determinate = _MeaningServer(
-        ["Paris", "Paris", "It is Paris"], meaning_groups=[{"paris"}]
-    )
+    determinate = _MeaningServer(["Paris", "Paris", "It is Paris"], meaning_groups=[{"paris"}])
     c1 = OpenAICompatClient("http://x", "m", transport=determinate)
     caps = Capabilities(server="llama.cpp", seed=True)
     det = await semantic_entropy(

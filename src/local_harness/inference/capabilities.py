@@ -180,9 +180,7 @@ def detect_context_window(fp: Fingerprint) -> int | None:
 
 def _probe_request(seed: int) -> GenerationRequest:
     return GenerationRequest(
-        messages=[
-            Message(role="user", content="Reply with one short sentence about rivers.")
-        ],
+        messages=[Message(role="user", content="Reply with one short sentence about rivers.")],
         sampling=SamplingParams(
             temperature=1.0, max_tokens=16, seed=seed, logprobs=True, top_logprobs=2
         ),
@@ -359,9 +357,7 @@ async def probe_batch_invariance(
         return None
     target = _batch_target(seed)
     try:
-        baseline = canonical_text(
-            (await client.chat(target)).raw["choices"][0]["message"]
-        )
+        baseline = canonical_text((await client.chat(target)).raw["choices"][0]["message"])
     except httpx.HTTPError:
         return None
     decoys = [

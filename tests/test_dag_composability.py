@@ -115,32 +115,49 @@ async def test_dag(dag: Dag, dag_env):
         log.tag_run(run_id, dag.tags())
         assert_ux_invariants(db)
         breaks += find_breaks(dag, db, mock, mem_dir)
-        replay = await replay_run(log, run_id, OpenAICompatClient(
-            UPSTREAM_URL, UPSTREAM_MODEL, transport=dag_mock(dag).transport()))
+        replay = await replay_run(
+            log,
+            run_id,
+            OpenAICompatClient(UPSTREAM_URL, UPSTREAM_MODEL, transport=dag_mock(dag).transport()),
+        )
         if not replay.identical:
-            breaks.append(f"unfulfilled promise: replay matched {replay.matched}/"
-                          f"{replay.total} model calls")
+            breaks.append(
+                f"unfulfilled promise: replay matched {replay.matched}/"
+                f"{replay.total} model calls"
+            )
     else:
         replay = None
         breaks.append("no run was created")
     _RESULTS.append(_row(dag, db, log, run_id, replay, breaks))
-    assert not breaks, "\n".join(breaks) + "\n\n" + (
-        transcript_markdown(log, run_id, full=True) if run_id else "")
+    assert not breaks, (
+        "\n".join(breaks) + "\n\n" + (transcript_markdown(log, run_id, full=True) if run_id else "")
+    )
 
 
 def _row(dag: Dag, db: str, log: EventLog, run_id, replay, breaks: list[str]) -> dict:
     events = log.events(run_id) if run_id else []
     ends = [e for e in events if e.type in (RUN_COMPLETED, RUN_FAILED)]
-    follow = next((e.seq for e in events if e.type == USER_MESSAGE
-                   and FOLLOW_UP in str(e.payload.get("content"))), len(events) + 1)
+    follow = next(
+        (
+            e.seq
+            for e in events
+            if e.type == USER_MESSAGE and FOLLOW_UP in str(e.payload.get("content"))
+        ),
+        len(events) + 1,
+    )
     round_end = ends[0] if ends else None
     return {
-        "dag": dag, "db": db,
+        "dag": dag,
+        "db": db,
         "model_calls": sum(1 for e in events if e.type == MODEL_CALL and e.seq < follow),
         "tool_runs": sum(1 for e in events if e.type == TOOL_CALL and e.seq < follow),
-        "round_end": ("none" if round_end is None else
-                      "completed" if round_end.type == RUN_COMPLETED else
-                      f"failed: {round_end.payload.get('error')}"),
+        "round_end": (
+            "none"
+            if round_end is None
+            else "completed"
+            if round_end.type == RUN_COMPLETED
+            else f"failed: {round_end.payload.get('error')}"
+        ),
         "follow_up": bool(ends) and ends[-1].payload.get("answer") == READY_MARKER,
         "replay": f"{replay.matched}/{replay.total}" if replay else "-",
         "breaks": list(breaks),
@@ -153,8 +170,11 @@ def _row(dag: Dag, db: str, log: EventLog, run_id, replay, breaks: list[str]) ->
 def test_pool_is_every_combination_of_the_three_steps():
     assert len(POOL) == len(set(POOL)) == 12
     full = coverage(POOL, [d.tags() for d in POOL])
-    assert full == {"dags (3-wise)": (12, 12), "pairs (2-wise)": (16, 16),
-                    "options (1-wise)": (7, 7)}
+    assert full == {
+        "dags (3-wise)": (12, 12),
+        "pairs (2-wise)": (16, 16),
+        "options (1-wise)": (7, 7),
+    }
 
 
 def test_coverage_is_counted_from_the_tags_in_the_log(tmp_path):
@@ -175,15 +195,22 @@ def test_coverage_is_counted_from_the_tags_in_the_log(tmp_path):
 GOOD = Dag("agents-md", "memory", "finish")
 
 
-def _synthetic_run(tmp_path: Path, *, round_error: str | None = None,
-                   answer_follow_up: bool = True, rule_in_prompt: bool = True,
-                   result_sent_back: bool = True, result_elsewhere: bool = False):
+def _synthetic_run(
+    tmp_path: Path,
+    *,
+    round_error: str | None = None,
+    answer_follow_up: bool = True,
+    rule_in_prompt: bool = True,
+    result_sent_back: bool = True,
+    result_elsewhere: bool = False,
+):
     """A GOOD run written straight into a log, with one break planted on request."""
     db = str(tmp_path / "s.db")
     log = EventLog(db)
     rid = log.create_run(TASKS["memory"])
-    call = chat_response(tool_calls=[("call-1", "memory",
-                                      json.dumps({"action": "add", "text": NOTE}))])
+    call = chat_response(
+        tool_calls=[("call-1", "memory", json.dumps({"action": "add", "text": NOTE}))]
+    )
     log.append(rid, MODEL_CALL, {"response": call})
     log.append(rid, TOOL_CALL, {"name": "memory", "arguments": "{}", "result": "ok"})
     log.append(rid, MODEL_CALL, {"response": chat_response(content=FINISH_MARKER)})
@@ -203,8 +230,8 @@ def _synthetic_run(tmp_path: Path, *, round_error: str | None = None,
         system["content"] += " Look it up in the book."
     task = {"role": "user", "content": TASKS["memory"]}
     back = [{"role": "assistant", "content": None}] + (
-        [{"role": "tool", "content": "ok", "tool_call_id": "call-1"}] if result_sent_back
-        else [])
+        [{"role": "tool", "content": "ok", "tool_call_id": "call-1"}] if result_sent_back else []
+    )
     mock = MockLlamaCpp()
     mock.chat_bodies = [{"messages": [system, task]}, {"messages": [system, task, *back]}]
     return db, mock, mem_dir
@@ -214,16 +241,21 @@ def test_the_oracle_passes_a_good_run(tmp_path):
     assert find_breaks(GOOD, *_synthetic_run(tmp_path)) == []
 
 
-@pytest.mark.parametrize("plant, expected", [
-    ({"round_error": "TypeError: 'NoneType' object is not callable"}, "crash: TypeError"),
-    ({"answer_follow_up": False}, "did not return to ready"),
-    ({"rule_in_prompt": False}, "AGENTS.md rule in the system prompt = False"),
-    ({"result_sent_back": False}, "result was not sent back to the model"),
-    # the oracle's own gap, found by planting a fault in lo (23 Nov): a short
-    # result ("ok") also matched text elsewhere in the request
-    ({"result_sent_back": False, "result_elsewhere": True},
-     "result was not sent back to the model"),
-])
+@pytest.mark.parametrize(
+    "plant, expected",
+    [
+        ({"round_error": "TypeError: 'NoneType' object is not callable"}, "crash: TypeError"),
+        ({"answer_follow_up": False}, "did not return to ready"),
+        ({"rule_in_prompt": False}, "AGENTS.md rule in the system prompt = False"),
+        ({"result_sent_back": False}, "result was not sent back to the model"),
+        # the oracle's own gap, found by planting a fault in lo (23 Nov): a short
+        # result ("ok") also matched text elsewhere in the request
+        (
+            {"result_sent_back": False, "result_elsewhere": True},
+            "result was not sent back to the model",
+        ),
+    ],
+)
 def test_the_oracle_catches_a_planted_break(tmp_path, plant, expected):
     breaks = find_breaks(GOOD, *_synthetic_run(tmp_path, **plant))
     assert any(expected in b for b in breaks), breaks

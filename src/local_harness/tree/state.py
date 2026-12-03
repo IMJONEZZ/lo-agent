@@ -26,7 +26,7 @@ _ids = itertools.count()
 @dataclass
 class Node:
     id: int
-    messages: list[Message]            # full history at this node
+    messages: list[Message]  # full history at this node
     parent: "Node | None" = None
     children: list["Node"] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)  # signals, scores, kv snapshot name
@@ -42,9 +42,7 @@ class ConversationTree:
         self.nodes: dict[int, Node] = {self.root.id: self.root}
 
     def extend(self, node: Node, *messages: Message, **meta: Any) -> Node:
-        child = Node(
-            id=next(_ids), messages=node.messages + list(messages), parent=node, meta=meta
-        )
+        child = Node(id=next(_ids), messages=node.messages + list(messages), parent=node, meta=meta)
         node.children.append(child)
         self.nodes[child.id] = child
         return child

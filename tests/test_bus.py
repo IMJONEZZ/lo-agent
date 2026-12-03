@@ -26,10 +26,10 @@ async def _drain(bus, run_id, stop_on, replay=True):
 
 async def test_ephemeral_deltas_never_persist(bus):
     run_id = bus.create_run("t")
-    bus.log.append(run_id, MODEL_CALL, {"call_index": 0})        # persisted
-    bus.publish_delta(run_id, TOKEN_DELTA, {"text": "hel"})      # ephemeral
-    bus.publish_delta(run_id, TOKEN_DELTA, {"text": "lo"})       # ephemeral
-    bus.log.append(run_id, RUN_COMPLETED, {"answer": "hello"})   # persisted
+    bus.log.append(run_id, MODEL_CALL, {"call_index": 0})  # persisted
+    bus.publish_delta(run_id, TOKEN_DELTA, {"text": "hel"})  # ephemeral
+    bus.publish_delta(run_id, TOKEN_DELTA, {"text": "lo"})  # ephemeral
+    bus.log.append(run_id, RUN_COMPLETED, {"answer": "hello"})  # persisted
 
     persisted = bus.log.events(run_id)
     types = [e.type for e in persisted]
@@ -50,10 +50,10 @@ async def test_live_subscriber_gets_persistent_and_ephemeral(bus):
     asyncio.create_task(producer())
     got = await _drain(bus, run_id, stop_on=TERMINAL)
     types = [e.type for e in got]
-    assert "run_started" in types          # catch-up
-    assert TOKEN_DELTA in types            # live ephemeral
+    assert "run_started" in types  # catch-up
+    assert TOKEN_DELTA in types  # live ephemeral
     assert MODEL_CALL in types
-    assert types[-1] == RUN_COMPLETED      # stopped on terminal
+    assert types[-1] == RUN_COMPLETED  # stopped on terminal
 
 
 async def test_late_joiner_gets_full_catchup(bus):
@@ -80,7 +80,7 @@ async def test_two_subscribers_one_session(bus):
     )
     assert [e.type for e in a] == [e.type for e in b]
     assert a[-1].type == RUN_COMPLETED
-    assert bus.subscriber_count(run_id) == 0   # both cleaned up on exit
+    assert bus.subscriber_count(run_id) == 0  # both cleaned up on exit
 
 
 async def test_no_catchup_duplication_when_event_lands_mid_subscribe(bus):
@@ -99,7 +99,7 @@ async def test_no_catchup_duplication_when_event_lands_mid_subscribe(bus):
     bus.log.append(run_id, TOOL_CALL, {"name": "f"})
     bus.log.append(run_id, RUN_COMPLETED, {"answer": "x"})
     await task
-    assert seen_seqs == sorted(set(seen_seqs))   # strictly increasing, no dupes
+    assert seen_seqs == sorted(set(seen_seqs))  # strictly increasing, no dupes
 
 
 async def test_agent_writing_to_shared_log_broadcasts(bus):

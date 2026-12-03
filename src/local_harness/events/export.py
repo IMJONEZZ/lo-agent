@@ -111,11 +111,14 @@ def _full_run(log: EventLog, run_id: str, depth: int, seen: set[str]) -> list[st
                 out.append(_heading(turn, "Assistant") + f"\n{content}\n")
             for tc in msg.get("tool_calls") or []:
                 fn = tc.get("function", {})
-                out.append(_heading(detail, f"tool · {fn.get('name')}")
-                           + _fenced(str(fn.get("arguments", ""))))
+                out.append(
+                    _heading(detail, f"tool · {fn.get('name')}")
+                    + _fenced(str(fn.get("arguments", "")))
+                )
         elif ev.type == TOOL_CALL:
-            out.append(_heading(detail, f"result · {p.get('name')}")
-                       + _fenced(str(p.get("result") or "")))
+            out.append(
+                _heading(detail, f"result · {p.get('name')}") + _fenced(str(p.get("result") or ""))
+            )
         elif ev.type == GUARDRAIL and p.get("action") in ("nudge", "fatal"):
             what = p.get("kind") or p.get("action")
             line = f"\n*guardrail · {p.get('action')} ({what})*"
@@ -130,16 +133,23 @@ def _full_run(log: EventLog, run_id: str, depth: int, seen: set[str]) -> list[st
         elif ev.type == RUN_FAILED:
             out.append(f"\n**turn ended: failed** — {p.get('error', '')}\n")
         elif ev.type == CONTEXT_COMPACTED:
-            out.append(f"\n*context compacted: {p.get('before_tokens')} → "
-                       f"{p.get('after_tokens')} tokens ({p.get('method')})*\n")
+            out.append(
+                f"\n*context compacted: {p.get('before_tokens')} → "
+                f"{p.get('after_tokens')} tokens ({p.get('method')})*\n"
+            )
         elif ev.type == GOAL_ROUND:
             out.append(_heading(turn, f"Goal round {p.get('round')}"))
         elif ev.type == GOAL_JUDGE:
-            out.append(f"\n*goal judge (round {p.get('round')}): {p.get('answer')}*"
-                       + (f" — {p['reason']}" if p.get("reason") else "") + "\n")
+            out.append(
+                f"\n*goal judge (round {p.get('round')}): {p.get('answer')}*"
+                + (f" — {p['reason']}" if p.get("reason") else "")
+                + "\n"
+            )
         elif ev.type == GOAL_VERIFY:
-            out.append(f"\n*goal verify (round {p.get('round')}): `{p.get('command')}` "
-                       f"exited {p.get('exit_code')}*\n" + _fenced(str(p.get("output") or "")))
+            out.append(
+                f"\n*goal verify (round {p.get('round')}): `{p.get('command')}` "
+                f"exited {p.get('exit_code')}*\n" + _fenced(str(p.get("output") or ""))
+            )
         elif ev.type == GOAL_STATUS:
             out.append(f"\n*goal {p.get('status')}: {p.get('reason')}*\n")
         elif ev.type == AGENT_SPAWNED:
@@ -149,8 +159,10 @@ def _full_run(log: EventLog, run_id: str, depth: int, seen: set[str]) -> list[st
             elif child in seen:
                 out.append(f"\n*sub-agent run `{child}` is shown above*\n")
             elif depth + 1 > MAX_NESTING:
-                out.append(f"\n*sub-agent run `{child}` not shown: more than {MAX_NESTING} "
-                           f"levels deep*\n")
+                out.append(
+                    f"\n*sub-agent run `{child}` not shown: more than {MAX_NESTING} "
+                    f"levels deep*\n"
+                )
             else:
                 out.append("\n")
                 out.extend(_full_run(log, child, depth + 1, seen))

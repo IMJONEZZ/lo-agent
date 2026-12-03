@@ -37,8 +37,10 @@ async def registry_with_sources(
     for server in config.get("mcp", []):
         if server.get("url"):  # remote/HTTP MCP server (optionally token-authed)
             import os
+
             token = server.get("token") or (
-                os.environ.get(server["token_env"]) if server.get("token_env") else None)
+                os.environ.get(server["token_env"]) if server.get("token_env") else None
+            )
             transport = http_transport(server["url"], token=token)
         else:
             transport = stdio_transport(server["command"])

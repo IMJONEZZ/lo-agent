@@ -68,8 +68,11 @@ TASKS = {
     "session_search": f"Find {SEARCH_WORD} in past sessions, then say ROUND+DONE.",
 }
 # What the user sees when the round ends: the answer, or the run's error line.
-TURN_END_MARKER = {"finish": FINISH_MARKER, "step-budget": "max_steps exceeded",
-                   "guardrail": "doom loop"}
+TURN_END_MARKER = {
+    "finish": FINISH_MARKER,
+    "step-budget": "max_steps exceeded",
+    "guardrail": "doom loop",
+}
 
 
 @dataclass(frozen=True)
@@ -83,8 +86,13 @@ class Dag:
         return f"{self.system_prompt}.{self.tool}.{self.stop}"
 
     def tags(self) -> dict[str, str]:
-        return {"suite": SUITE, "dag": self.id, "system_prompt": self.system_prompt,
-                "tool": self.tool, "stop": self.stop}
+        return {
+            "suite": SUITE,
+            "dag": self.id,
+            "system_prompt": self.system_prompt,
+            "tool": self.tool,
+            "stop": self.stop,
+        }
 
     # What the round should look like, step by step.
     @property
@@ -124,8 +132,9 @@ def dag_chat_fn(dag: Dag):
 
     def respond(body: dict) -> dict:
         messages = body.get("messages") or []
-        if any(m.get("role") == "user" and FOLLOW_UP in str(m.get("content") or "")
-               for m in messages):
+        if any(
+            m.get("role") == "user" and FOLLOW_UP in str(m.get("content") or "") for m in messages
+        ):
             return chat_response(content=READY_MARKER)
         n = 1 + sum(1 for m in messages if m.get("role") == "assistant")
         if dag.stop == "finish" and n > 1:
@@ -155,14 +164,17 @@ def dag_scenario(dag: Dag) -> Scenario:
     return Scenario(
         f"dag-{dag.id}",
         description=f"Composability DAG {dag.id}: system prompt → tool call → stop, "
-                    "then the session takes the next message.",
+        "then the session takes the next message.",
         needs={"mock-only"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step(TASKS[dag.tool] + ENTER, marker=TURN_END_MARKER[dag.stop], timeout=60.0,
-                 label=f"round {dag.id}"),
-            Step(FOLLOW_UP + ENTER, marker=READY_MARKER, timeout=30.0,
-                 label="back to ready"),
+            Step(
+                TASKS[dag.tool] + ENTER,
+                marker=TURN_END_MARKER[dag.stop],
+                timeout=60.0,
+                label=f"round {dag.id}",
+            ),
+            Step(FOLLOW_UP + ENTER, marker=READY_MARKER, timeout=30.0, label="back to ready"),
         ],
     )
 
@@ -186,8 +198,14 @@ def find_breaks(dag: Dag, db: str, mock: MockLlamaCpp, mem_dir: Path) -> list[st
     breaks: list[str] = []
 
     # Turns: the round, then the follow-up. Split at the follow-up message.
-    follow = next((e.seq for e in events if e.type == USER_MESSAGE
-                   and FOLLOW_UP in str(e.payload.get("content"))), None)
+    follow = next(
+        (
+            e.seq
+            for e in events
+            if e.type == USER_MESSAGE and FOLLOW_UP in str(e.payload.get("content"))
+        ),
+        None,
+    )
     if follow is None:
         return ["the follow-up message never reached the run"]
     round_events = [e for e in events if e.seq < follow]
@@ -211,16 +229,22 @@ def find_breaks(dag: Dag, db: str, mock: MockLlamaCpp, mem_dir: Path) -> list[st
     elif dag.stop == "step-budget":
         if round_end.payload.get("error") != "max_steps exceeded":
             breaks.append(f"incorrect output: round ended {round_end.type} {round_end.payload}")
-        notes = [e for e in round_events if e.type == USER_MESSAGE
-                 and e.payload.get("source") == "harness"]
+        notes = [
+            e
+            for e in round_events
+            if e.type == USER_MESSAGE and e.payload.get("source") == "harness"
+        ]
         if len(notes) != 1:
             breaks.append(f"expected 1 final-step note before the last call, found {len(notes)}")
     else:  # guardrail
         error = str(round_end.payload.get("error") or "")
         if not error.startswith(f"guardrails: doom loop: {dag.tool} called {LOOP_CAP} times"):
             breaks.append(f"incorrect output: round ended {round_end.type} {round_end.payload}")
-        actions = [(e.payload.get("action"), e.payload.get("kind")) for e in round_events
-                   if e.type == GUARDRAIL and e.payload.get("action") != "execute"]
+        actions = [
+            (e.payload.get("action"), e.payload.get("kind"))
+            for e in round_events
+            if e.type == GUARDRAIL and e.payload.get("action") != "execute"
+        ]
         if actions != [("nudge", "loop"), ("fatal", None)]:
             breaks.append(f"guardrail steps were {actions}, expected a loop nudge then fatal")
 
@@ -238,13 +262,18 @@ def find_breaks(dag: Dag, db: str, mock: MockLlamaCpp, mem_dir: Path) -> list[st
         breaks.append(f"incorrect output: AGENTS.md rule in the system prompt = {has_rule}")
 
     # Step 2, the tool call: parsed, run by its handler, result back to the model.
-    runs_of_tool = [e for e in round_events if e.type == TOOL_CALL
-                    and e.payload.get("name") == dag.tool]
+    runs_of_tool = [
+        e for e in round_events if e.type == TOOL_CALL and e.payload.get("name") == dag.tool
+    ]
     if len(runs_of_tool) != dag.tool_runs:
-        breaks.append(f"expected {dag.tool} to run {dag.tool_runs} times, "
-                      f"found {len(runs_of_tool)}")
-    errors = [e.payload.get("result") for e in events if e.type == TOOL_CALL
-              and str(e.payload.get("result") or "").startswith("error")]
+        breaks.append(
+            f"expected {dag.tool} to run {dag.tool_runs} times, " f"found {len(runs_of_tool)}"
+        )
+    errors = [
+        e.payload.get("result")
+        for e in events
+        if e.type == TOOL_CALL and str(e.payload.get("result") or "").startswith("error")
+    ]
     if errors:
         breaks.append(f"tool errors: {errors[:2]}")
     if runs_of_tool:
@@ -252,8 +281,10 @@ def find_breaks(dag: Dag, db: str, mock: MockLlamaCpp, mem_dir: Path) -> list[st
         if dag.tool == "memory":
             saved = (mem_dir / "MEMORY.md").read_text() if (mem_dir / "MEMORY.md").exists() else ""
             if first != "ok" or NOTE not in saved:
-                breaks.append(f"incorrect output: memory returned {first!r}; MEMORY.md has "
-                              f"the note = {NOTE in saved}")
+                breaks.append(
+                    f"incorrect output: memory returned {first!r}; MEMORY.md has "
+                    f"the note = {NOTE in saved}"
+                )
         elif SEEDED_SESSION not in first:
             breaks.append(f"incorrect output: session_search returned {first!r}")
         # The next request must carry the result as a tool message paired with the
@@ -261,15 +292,16 @@ def find_breaks(dag: Dag, db: str, mock: MockLlamaCpp, mem_dir: Path) -> list[st
         # as "ok" also turns up elsewhere in a request (the planted-fault run of
         # 23 Nov missed exactly that).
         second = (bodies[1].get("messages") if len(bodies) > 1 else None) or []
-        paired = [m for m in second if m.get("role") == "tool"
-                  and m.get("tool_call_id") == "call-1"]
+        paired = [
+            m for m in second if m.get("role") == "tool" and m.get("tool_call_id") == "call-1"
+        ]
         if not paired or str(paired[0].get("content") or "") != first:
-            breaks.append("the tool's result was not sent back to the model, "
-                          "paired with its call")
+            breaks.append(
+                "the tool's result was not sent back to the model, " "paired with its call"
+            )
 
     # Return to ready: the follow-up was answered and the run isn't left running.
-    if not ends or ends[-1].type != RUN_COMPLETED or \
-            ends[-1].payload.get("answer") != READY_MARKER:
+    if not ends or ends[-1].type != RUN_COMPLETED or ends[-1].payload.get("answer") != READY_MARKER:
         breaks.append("did not return to ready: the follow-up wasn't answered")
     if log.run(run.run_id).status != "completed":
         breaks.append(f"did not return to ready: run status {log.run(run.run_id).status}")
@@ -320,11 +352,18 @@ def write_report(path: str, results: list[dict], tagged: list[dict]) -> None:
     for r in rows:
         d = r["dag"]
         result = "pass" if not r["breaks"] else "BREAK: " + "; ".join(r["breaks"])
-        lines.append(f"| `{d.id}` | {d.system_prompt} | {d.tool} | {d.stop} | "
-                     f"{r['model_calls']} | {r['tool_runs']} | {r['round_end']} | "
-                     f"{'yes' if r['follow_up'] else 'no'} | {r['replay']} | {result} |")
-    lines += ["", "## Coverage, counted from the runs' RUN_TAG events", "",
-              "| criterion | covered | total | % |", "|---|---|---|---|"]
+        lines.append(
+            f"| `{d.id}` | {d.system_prompt} | {d.tool} | {d.stop} | "
+            f"{r['model_calls']} | {r['tool_runs']} | {r['round_end']} | "
+            f"{'yes' if r['follow_up'] else 'no'} | {r['replay']} | {result} |"
+        )
+    lines += [
+        "",
+        "## Coverage, counted from the runs' RUN_TAG events",
+        "",
+        "| criterion | covered | total | % |",
+        "|---|---|---|---|",
+    ]
     for name, (got, total) in coverage(POOL, tagged).items():
         lines.append(f"| {name} | {got} | {total} | {100 * got / total:.0f}% |")
     lines.append("")
@@ -338,10 +377,14 @@ def coverage(pool: list[Dag], tagged: list[dict]) -> dict[str, tuple[int, int]]:
     dims = list(DIMENSIONS)
     seen = {tuple(t.get(d) for d in dims) for t in tagged}
     combos = {tuple(getattr(d, k) for k in dims) for d in pool}
-    pairs_needed = {(i, j, a[i], a[j]) for a in combos for i, j in
-                    itertools.combinations(range(len(dims)), 2)}
-    pairs_seen = {(i, j, a[i], a[j]) for a in seen & combos for i, j in
-                  itertools.combinations(range(len(dims)), 2)}
+    pairs_needed = {
+        (i, j, a[i], a[j]) for a in combos for i, j in itertools.combinations(range(len(dims)), 2)
+    }
+    pairs_seen = {
+        (i, j, a[i], a[j])
+        for a in seen & combos
+        for i, j in itertools.combinations(range(len(dims)), 2)
+    }
     values_needed = {(i, a[i]) for a in combos for i in range(len(dims))}
     values_seen = {(i, a[i]) for a in seen & combos for i in range(len(dims))}
     return {

@@ -94,14 +94,20 @@ class JudgeVerifier:
         )
         # Generous budget + enable_thinking off: reasoning models reason in-channel
         # and still land a parseable rating; non-reasoning models answer immediately.
-        resp = await self.client.chat(GenerationRequest(
-            messages=[Message(role="user", content=prompt)],
-            sampling=SamplingParams(
-                temperature=0.0, max_tokens=2048,
-                extra={"chat_template_kwargs": {"enable_thinking": False}})))
+        resp = await self.client.chat(
+            GenerationRequest(
+                messages=[Message(role="user", content=prompt)],
+                sampling=SamplingParams(
+                    temperature=0.0,
+                    max_tokens=2048,
+                    extra={"chat_template_kwargs": {"enable_thinking": False}},
+                ),
+            )
+        )
         msg = resp.raw.get("choices", [{}])[0].get("message", {})
-        text = " ".join(s for s in (msg.get("content"), msg.get("reasoning_content"),
-                                    msg.get("reasoning")) if s)
+        text = " ".join(
+            s for s in (msg.get("content"), msg.get("reasoning_content"), msg.get("reasoning")) if s
+        )
         hits = self._RATING.findall(text) or self._DIGIT.findall(text)
         return float(hits[-1]) if hits else 0.0
 
@@ -127,23 +133,33 @@ async def best_of_n(
         response = await client.chat_body(body)
         for choice in response.raw["choices"]:
             msg = choice.get("message", {})
-            candidates.append(Candidate(
-                text=(msg.get("content") or msg.get("reasoning_content")
-                      or msg.get("reasoning") or "").strip(),
-                seed=base_seed,
-                logprobs=_choice_logprobs(choice),  # per-candidate, so verifiers can rank
-                raw=choice,
-            ))
+            candidates.append(
+                Candidate(
+                    text=(
+                        msg.get("content")
+                        or msg.get("reasoning_content")
+                        or msg.get("reasoning")
+                        or ""
+                    ).strip(),
+                    seed=base_seed,
+                    logprobs=_choice_logprobs(choice),  # per-candidate, so verifiers can rank
+                    raw=choice,
+                )
+            )
     else:
         for i in range(n):
             sampling.seed = base_seed + i
             response: GenerationResponse = await client.chat(
                 GenerationRequest(messages=messages, sampling=sampling)
             )
-            candidates.append(Candidate(
-                text=response.text.strip(), seed=sampling.seed,
-                logprobs=response.logprobs, raw=response.raw,
-            ))
+            candidates.append(
+                Candidate(
+                    text=response.text.strip(),
+                    seed=sampling.seed,
+                    logprobs=response.logprobs,
+                    raw=response.raw,
+                )
+            )
 
     for c in candidates:
         c.score = await verifier.score(c)

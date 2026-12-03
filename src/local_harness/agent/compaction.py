@@ -21,7 +21,7 @@ recent `keep_recent` messages.
 
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 
 from ..inference.types import GenerationRequest, Message, SamplingParams
 
@@ -59,8 +59,9 @@ def _render_for_summary(messages: list[Message]) -> str:
         if m.role == "assistant" and m.tool_calls:
             calls = "; ".join(f"{tc.name}({tc.arguments})" for tc in m.tool_calls)
             body = (m.content or "").strip()
-            lines.append(f"[assistant] {body}\n  →calls: {calls}" if body
-                         else f"[assistant] →calls: {calls}")
+            lines.append(
+                f"[assistant] {body}\n  →calls: {calls}" if body else f"[assistant] →calls: {calls}"
+            )
         elif m.role == "tool":
             lines.append(f"[tool:{m.name}] {(m.content or '').strip()}")
         else:
@@ -109,8 +110,14 @@ def compact(
     truncated = []
     for m in old:
         if m.role == "tool" and m.content and "\n" in m.content:
-            truncated.append(Message(role="tool", content=m.content.split("\n", 1)[0] + " …",
-                                     tool_call_id=m.tool_call_id, name=m.name))
+            truncated.append(
+                Message(
+                    role="tool",
+                    content=m.content.split("\n", 1)[0] + " …",
+                    tool_call_id=m.tool_call_id,
+                    name=m.name,
+                )
+            )
         else:
             truncated.append(m)
     old = truncated
@@ -132,8 +139,13 @@ def compact(
             kept.append(m)
     recap: list[Message] = []
     if recap_lines:
-        recap = [Message(role="user", name="recap",
-                         content="[Earlier tool activity: " + "; ".join(recap_lines) + "]")]
+        recap = [
+            Message(
+                role="user",
+                name="recap",
+                content="[Earlier tool activity: " + "; ".join(recap_lines) + "]",
+            )
+        ]
     return head + recap + kept + recent, 3
 
 
@@ -166,8 +178,11 @@ async def summarize_and_compact(
     mechanical `compact` — compaction must never crash a run."""
     before = estimate_tokens(messages)
     info: dict[str, Any] = {
-        "method": "summarize", "before_tokens": before, "after_tokens": before,
-        "trigger_tokens": trigger_tokens, "context_window": context_window,
+        "method": "summarize",
+        "before_tokens": before,
+        "after_tokens": before,
+        "trigger_tokens": trigger_tokens,
+        "context_window": context_window,
         "summary": None,
     }
     if on_compact:
@@ -178,8 +193,12 @@ async def summarize_and_compact(
     old = tail[: len(tail) - len(recent)]
     if not old:  # nothing old enough to summarize — fall back to mechanical
         new_messages, phase = compact(messages, trigger_tokens, keep_recent)
-        info.update(method="mechanical", after_tokens=estimate_tokens(new_messages),
-                    summary=None, phase=phase)
+        info.update(
+            method="mechanical",
+            after_tokens=estimate_tokens(new_messages),
+            summary=None,
+            phase=phase,
+        )
         if on_compact:
             on_compact("done", dict(info, frac=1.0))
         return new_messages, info
@@ -201,14 +220,19 @@ async def summarize_and_compact(
 
     ticker = asyncio.ensure_future(_ticker())
     try:
-        prompt = SUMMARY_PROMPT if not extra_instructions else \
-            f"{SUMMARY_PROMPT}\n\nAdditional instructions: {extra_instructions}"
+        prompt = (
+            SUMMARY_PROMPT
+            if not extra_instructions
+            else f"{SUMMARY_PROMPT}\n\nAdditional instructions: {extra_instructions}"
+        )
         request = GenerationRequest(
             messages=[
                 Message(role="system", content=prompt),
-                Message(role="user",
-                        content="Here is the conversation to summarize:\n\n"
-                                + _render_for_summary(head[1:] + old)),
+                Message(
+                    role="user",
+                    content="Here is the conversation to summarize:\n\n"
+                    + _render_for_summary(head[1:] + old),
+                ),
             ],
             sampling=SamplingParams(temperature=0.0, seed=seed),  # no token cap: tokens are free
         )
@@ -222,8 +246,13 @@ async def summarize_and_compact(
     except Exception as exc:  # noqa: BLE001 — compaction must never crash a run
         ticker.cancel()
         new_messages, phase = compact(messages, trigger_tokens, keep_recent)
-        info.update(method="mechanical", after_tokens=estimate_tokens(new_messages),
-                    summary=None, phase=phase, fallback_reason=f"{type(exc).__name__}: {exc}")
+        info.update(
+            method="mechanical",
+            after_tokens=estimate_tokens(new_messages),
+            summary=None,
+            phase=phase,
+            fallback_reason=f"{type(exc).__name__}: {exc}",
+        )
         if on_compact:
             on_compact("done", dict(info, frac=1.0))
         return new_messages, info
@@ -231,7 +260,8 @@ async def summarize_and_compact(
         ticker.cancel()
 
     summary_msg = Message(
-        role="user", name=SUMMARY_NAME,
+        role="user",
+        name=SUMMARY_NAME,
         content="[Summary of the earlier conversation, compacted to free context:]\n\n" + summary,
     )
     new_messages = head + [summary_msg] + recent

@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 
 from local_harness.agent.codemode import (
-    CodeMode, RUN_CODE_NAME, UNAVAILABLE_PREFIX, api_reference, run_code_schema,
+    CodeMode,
+    RUN_CODE_NAME,
+    UNAVAILABLE_PREFIX,
+    api_reference,
 )
 from local_harness.agent.loop import Agent
 from local_harness.agent.tools import ToolRegistry, builtin_tools
@@ -23,6 +26,7 @@ def _reg():
 
 # --- in-process executor ---------------------------------------------------
 
+
 async def test_code_mode_chains_tools_in_one_block():
     cm = CodeMode(_reg())
     out = await cm.run(
@@ -30,7 +34,8 @@ async def test_code_mode_chains_tools_in_one_block():
         "for e in ['2+2', '10*5']:\n"
         "    vals.append(int(await tools.calculator(expression=e)))\n"
         "print('done')\n"
-        "return {'sum': sum(vals)}")
+        "return {'sum': sum(vals)}"
+    )
     assert '"sum": 54' in out and "[logs]" in out and "done" in out
 
 
@@ -55,8 +60,8 @@ async def test_code_mode_positional_multi_arg_tool(tmp_path):
     p = tmp_path / "r.txt"
     # write_file(path, content) by position, then read_file(path) by position
     out = await cm.run(
-        f'await tools.write_file("{p}", "hi there")\n'
-        f'return await tools.read_file("{p}")')
+        f'await tools.write_file("{p}", "hi there")\n' f'return await tools.read_file("{p}")'
+    )
     assert "hi there" in out
 
 
@@ -87,7 +92,8 @@ async def test_code_mode_allows_pure_python_imports():
         "import re\nimport math\nfrom collections import Counter\n"
         "c = Counter('aab')\n"
         "return {'m': re.findall(r'\\d+', 'a1b22')[1], 'pi': round(math.pi, 2), "
-        "'top': c.most_common(1)[0][0]}")
+        "'top': c.most_common(1)[0][0]}"
+    )
     assert '"m": "22"' in out and '"pi": 3.14' in out and '"top": "a"' in out
 
 
@@ -106,9 +112,9 @@ async def test_code_mode_enforces_exposed_tools():
 
 # --- agent integration -----------------------------------------------------
 
+
 def test_code_mode_replaces_schemas_with_run_code():
-    agent = Agent(None, _reg(), EventLog(":memory:"), capabilities=Capabilities(),
-                  code_mode=True)
+    agent = Agent(None, _reg(), EventLog(":memory:"), capabilities=Capabilities(), code_mode=True)
     schemas = agent._tool_schemas()
     assert [s["function"]["name"] for s in schemas] == [RUN_CODE_NAME]
     # the api reference (in the description) lists the tools
@@ -130,23 +136,30 @@ async def test_loop_in_code_mode_runs_code_and_uses_a_tool():
         2: chat_response(content="It is 42."),
     }
     client = OpenAICompatClient(
-        "http://x", "test-model", transport=MockLlamaCpp(script=script).transport())
+        "http://x", "test-model", transport=MockLlamaCpp(script=script).transport()
+    )
     log = EventLog(":memory:")
-    agent = Agent(client, _reg(), log, capabilities=Capabilities(), base_seed=1,
-                  max_steps=4, code_mode=True)
+    agent = Agent(
+        client, _reg(), log, capabilities=Capabilities(), base_seed=1, max_steps=4, code_mode=True
+    )
     result = await agent.run("compute 6*7")
     assert result.status == "completed"
-    ran = [e.payload for e in log.events(result.run_id, type=TOOL_CALL)
-           if e.payload["name"] == RUN_CODE_NAME]
+    ran = [
+        e.payload
+        for e in log.events(result.run_id, type=TOOL_CALL)
+        if e.payload["name"] == RUN_CODE_NAME
+    ]
     assert ran and "42" in ran[0]["result"]
 
 
 # --- per-request override (server) -----------------------------------------
 
+
 def test_manager_code_mode_override(tmp_path):
     from test_server import make_manager
+
     mgr, _ = make_manager(tmp_path)  # its factory builds classic agents (code_mode=False)
-    assert mgr._agent_for("r").code_mode is False          # factory default
+    assert mgr._agent_for("r").code_mode is False  # factory default
     assert mgr._agent_for("r", code_mode=True).code_mode is True  # per-request override
 
 
@@ -154,15 +167,15 @@ def test_code_mode_is_fronted_in_the_system_prompt():
     # The run_code tool description alone isn't enough: local models weight the
     # system prompt over tool schemas, so code-mode usage (chain many calls per
     # block, turns are budgeted) must be stated there too.
-    coded = Agent(None, _reg(), EventLog(":memory:"), capabilities=Capabilities(),
-                  code_mode=True)
+    coded = Agent(None, _reg(), EventLog(":memory:"), capabilities=Capabilities(), code_mode=True)
     sys_msg = coded._system_message("task").content
     assert "run_code" in sys_msg and "ONE run_code block" in sys_msg
     # a worked few-shot example is included so models see the exact shape
     assert "await tools.grep(" in sys_msg and "```python" in sys_msg
 
-    classic = Agent(None, _reg(), EventLog(":memory:"), capabilities=Capabilities(),
-                    code_mode=False)
+    classic = Agent(
+        None, _reg(), EventLog(":memory:"), capabilities=Capabilities(), code_mode=False
+    )
     assert "run_code" not in classic._system_message("task").content
 
 

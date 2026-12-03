@@ -22,24 +22,35 @@ import numpy as np
 class RankTrajectory:
     token: int
     piece: str
-    ranks: list[int]          # rank per readout layer at the target position
-    min_rank: int             # closest it ever came to the top
-    final_rank: int           # rank at the output layer
-    contended: bool           # did it enter the workspace band (< threshold) mid-stack?
+    ranks: list[int]  # rank per readout layer at the target position
+    min_rank: int  # closest it ever came to the top
+    final_rank: int  # rank at the output layer
+    contended: bool  # did it enter the workspace band (< threshold) mid-stack?
 
     def to_dict(self) -> dict:
-        return {"token": self.token, "piece": self.piece, "ranks": self.ranks,
-                "min_rank": self.min_rank, "final_rank": self.final_rank,
-                "contended": self.contended}
+        return {
+            "token": self.token,
+            "piece": self.piece,
+            "ranks": self.ranks,
+            "min_rank": self.min_rank,
+            "final_rank": self.final_rank,
+            "contended": self.contended,
+        }
 
 
 def _decode_ranks(b64, shape):
     return np.frombuffer(base64.b64decode(b64), "<i4").reshape(shape)
 
 
-async def rank_trajectories(lens_url: str, *, prompt=None, tokens=None,
-                            track_pieces: list[str], pos: int = -1,
-                            workspace_band: int = 200) -> list[RankTrajectory]:
+async def rank_trajectories(
+    lens_url: str,
+    *,
+    prompt=None,
+    tokens=None,
+    track_pieces: list[str],
+    pos: int = -1,
+    workspace_band: int = 200,
+) -> list[RankTrajectory]:
     """For each piece in ``track_pieces``, its rank across layers at ``pos``.
 
     ``contended`` = the token dipped into the workspace band (rank <
@@ -58,16 +69,24 @@ async def rank_trajectories(lens_url: str, *, prompt=None, tokens=None,
         # resolve pieces → ids
         ids, pieces = [], []
         for p in track_pieces:
-            res = (await c.get(lens_url.rstrip("/") + "/lens/search_tokens",
-                               params={"q": p.strip(), "limit": 20})).json()["results"]
+            res = (
+                await c.get(
+                    lens_url.rstrip("/") + "/lens/search_tokens",
+                    params={"q": p.strip(), "limit": 20},
+                )
+            ).json()["results"]
             exact = [r for r in res if r["piece"] == p] or res[:1]
             if exact:
                 ids.append(exact[0]["token"])
                 pieces.append(exact[0]["piece"])
         if not ids:
             return []
-        rr = (await c.post(lens_url.rstrip("/") + "/lens/ranks",
-                           json={"ctx_id": sl["ctx_id"], "token_ids": ids})).json()
+        rr = (
+            await c.post(
+                lens_url.rstrip("/") + "/lens/ranks",
+                json={"ctx_id": sl["ctx_id"], "token_ids": ids},
+            )
+        ).json()
 
     T, L, n = rr["shape"]
     arr = _decode_ranks(rr["ranks"], (T, L, n))
@@ -77,8 +96,14 @@ async def rank_trajectories(lens_url: str, *, prompt=None, tokens=None,
         ranks = [int(arr[p, li, j]) for li in range(L)]
         # exclude the final layer when judging "contended mid-stack"
         mid = ranks[:-1] or ranks
-        out.append(RankTrajectory(
-            token=tid, piece=piece, ranks=ranks, min_rank=min(ranks),
-            final_rank=ranks[-1],
-            contended=(min(mid) < workspace_band and ranks[-1] >= workspace_band)))
+        out.append(
+            RankTrajectory(
+                token=tid,
+                piece=piece,
+                ranks=ranks,
+                min_rank=min(ranks),
+                final_rank=ranks[-1],
+                contended=(min(mid) < workspace_band and ranks[-1] >= workspace_band),
+            )
+        )
     return out

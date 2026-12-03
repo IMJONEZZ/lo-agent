@@ -40,7 +40,7 @@ async def test_bang_toggles_shell_mode_and_ui(tmp_path):
 
 async def test_submit_shell_runs_via_sandbox_and_buffers(tmp_path):
     app = _app(str(tmp_path / "h.db"))
-    async with app.run_test() as pilot:
+    async with app.run_test():
         await asyncio.wait_for(app._caps_ready.wait(), timeout=5)
 
         class FakeSandbox:
@@ -59,9 +59,7 @@ async def test_pending_shell_prepended_to_next_turn(tmp_path):
     from local_harness.events.log import MODEL_CALL
 
     db = str(tmp_path / "h.db")
-    mock = MockLlamaCpp(
-        script={424242: chat_response(content="p"), 1: chat_response(content="ok")}
-    )
+    mock = MockLlamaCpp(script={424242: chat_response(content="p"), 1: chat_response(content="ok")})
     client = OpenAICompatClient("http://upstream", "test-model", transport=mock.transport())
     app = HarnessApp(client, db, skills_dir=SKILLS_DIR)
     async with app.run_test() as pilot:

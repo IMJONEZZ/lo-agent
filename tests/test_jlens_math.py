@@ -39,10 +39,18 @@ def test_mtp_readable_layers():
 
 
 def test_readout_weights_final_layer_property():
-    w = ReadoutWeights(arch="x", n_layers=65, d_model=8, n_vocab=10,
-                       w_unembed=np.zeros((10, 8), np.float32),
-                       norm_weight=None, norm_bias=None, norm_type="rms",
-                       eps=1e-5, n_nextn=1)
+    w = ReadoutWeights(
+        arch="x",
+        n_layers=65,
+        d_model=8,
+        n_vocab=10,
+        w_unembed=np.zeros((10, 8), np.float32),
+        norm_weight=None,
+        norm_bias=None,
+        norm_type="rms",
+        eps=1e-5,
+        n_nextn=1,
+    )
     assert w.n_readable_layers == 64
     assert w.final_layer == 63
 
@@ -52,12 +60,20 @@ def test_readout_weights_final_layer_property():
 
 def test_lens_gguf_roundtrip(tmp_path):
     d = 8
-    jacs = {l: np.random.default_rng(l).standard_normal((d, d)).astype(np.float32)
-            for l in (1, 2, 3)}
+    jacs = {
+        l: np.random.default_rng(l).standard_normal((d, d)).astype(np.float32) for l in (1, 2, 3)
+    }
     biases = {1: np.arange(d, dtype=np.float32)}
     hrms = {1: 12.5, 2: 20.0, 3: 30.0}
-    lens = JacobianLensGGUF(jacs, d_model=d, n_prompts=42, target_layer=4,
-                            fit_method="regression", biases=biases, h_rms=hrms)
+    lens = JacobianLensGGUF(
+        jacs,
+        d_model=d,
+        n_prompts=42,
+        target_layer=4,
+        fit_method="regression",
+        biases=biases,
+        h_rms=hrms,
+    )
     p = tmp_path / "lens.gguf"
     lens.save(str(p))
     back = JacobianLensGGUF.load(str(p))
@@ -93,10 +109,17 @@ def test_merge_weighted_mean():
 
 def _readout():
     m = MockModel()
-    w = ReadoutWeights(arch="mock", n_layers=m.n_layers, d_model=m.d,
-                       n_vocab=m.vocab, w_unembed=m.w_unembed,
-                       norm_weight=m.norm_weight, norm_bias=None,
-                       norm_type="rms", eps=1e-5)
+    w = ReadoutWeights(
+        arch="mock",
+        n_layers=m.n_layers,
+        d_model=m.d,
+        n_vocab=m.vocab,
+        w_unembed=m.w_unembed,
+        norm_weight=m.norm_weight,
+        norm_bias=None,
+        norm_type="rms",
+        eps=1e-5,
+    )
     lens = JacobianLensGGUF.identity(d_model=m.d, layers=list(range(m.n_layers - 1)))
     return LensReadout(w, lens), m
 
@@ -123,7 +146,11 @@ def test_swap_exchanges_lens_coords():
     vb = ro.lens_vector(1, tb, unit=False)
     V = np.stack([va, vb], axis=1)
     Vp = np.linalg.pinv(V)
-    h = 2.0 * va + 5.0 * vb + np.random.default_rng(2).standard_normal(m.d).astype(np.float32) * 0.01
+    h = (
+        2.0 * va
+        + 5.0 * vb
+        + np.random.default_rng(2).standard_normal(m.d).astype(np.float32) * 0.01
+    )
     h2 = h + A @ (B @ h)
     c2 = Vp @ h2
     c1 = Vp @ h
@@ -178,8 +205,9 @@ def test_client_intervention_changes_activation():
         base = c.forward(toks, capture_layers=[1], dtype="f32").activations[1]
         vec = np.ones(D, np.float32) * 5.0
         iv = {"layer": 1, "pos_start": 0, "pos_end": -1, "mode": "add", "vector": vec}
-        steered = c.forward(toks, capture_layers=[1], dtype="f32",
-                            interventions=[iv]).activations[1]
+        steered = c.forward(toks, capture_layers=[1], dtype="f32", interventions=[iv]).activations[
+            1
+        ]
         np.testing.assert_allclose(steered - base, np.broadcast_to(vec, base.shape), atol=1e-2)
 
 
@@ -187,10 +215,17 @@ def test_compute_grid_shapes():
     with MockSidecar() as sc:
         c = NativeClient(sc.url)
         m = MockModel()
-        w = ReadoutWeights(arch="mock", n_layers=m.n_layers, d_model=m.d,
-                           n_vocab=m.vocab, w_unembed=m.w_unembed,
-                           norm_weight=m.norm_weight, norm_bias=None,
-                           norm_type="rms", eps=1e-5)
+        w = ReadoutWeights(
+            arch="mock",
+            n_layers=m.n_layers,
+            d_model=m.d,
+            n_vocab=m.vocab,
+            w_unembed=m.w_unembed,
+            norm_weight=m.norm_weight,
+            norm_bias=None,
+            norm_type="rms",
+            eps=1e-5,
+        )
         lens = JacobianLensGGUF.identity(d_model=m.d, layers=list(range(m.n_layers - 1)))
         ro = LensReadout(w, lens)
         toks = c.tokenize("a b c d")

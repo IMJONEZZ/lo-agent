@@ -49,8 +49,8 @@ _COMPILED = {name: re.compile(pat, re.IGNORECASE) for name, pat in _PATTERNS.ite
 
 @dataclass
 class SlopMatch:
-    name: str        # which structure, e.g. "not_x_its_y"
-    text: str        # the matched span
+    name: str  # which structure, e.g. "not_x_its_y"
+    text: str  # the matched span
     start: int
     end: int
 

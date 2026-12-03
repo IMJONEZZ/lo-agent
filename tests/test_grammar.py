@@ -23,9 +23,9 @@ def test_validate_accepts_valid_sql():
 
 def test_validate_rejects_invalid():
     g = grammar()
-    assert not g.validate("DELETE FROM users;")          # not derivable: spec-driven safety
-    assert not g.validate("SELECT id FROM users")        # missing semicolon
-    assert not g.validate("SELECT FROM users;")          # missing select list
+    assert not g.validate("DELETE FROM users;")  # not derivable: spec-driven safety
+    assert not g.validate("SELECT id FROM users")  # missing semicolon
+    assert not g.validate("SELECT FROM users;")  # missing select list
     assert not g.validate("SELECT * FROM users; DROP TABLE users;")
 
 
@@ -33,22 +33,20 @@ def test_gbnf_emission():
     gbnf = grammar().to_gbnf()
     assert gbnf.startswith("root ::=")
     assert '"SELECT "' in gbnf
-    assert "select-list ::=" in gbnf       # GBNF names use dashes
+    assert "select-list ::=" in gbnf  # GBNF names use dashes
     assert "[a-zA-Z_]" in gbnf
 
 
 def test_lark_emission():
     lark = grammar().to_lark()
     assert lark.startswith("start:")
-    assert "select_list:" in lark          # Lark names keep underscores
+    assert "select_list:" in lark  # Lark names keep underscores
     assert "/[a-zA-Z_][a-zA-Z0-9_]*/" in lark
 
 
 def test_composition_merge():
     core = Grammar.from_rules({"ident": "/[a-z]+/"}, root="ident")
-    main = Grammar.from_rules(
-        {"stmt": '"GET " ident', "ident": "/[a-z]+/"}, root="stmt"
-    )
+    main = Grammar.from_rules({"stmt": '"GET " ident', "ident": "/[a-z]+/"}, root="stmt")
     merged = main.merge(core)
     assert merged.validate("GET users")
 
@@ -70,7 +68,7 @@ def test_production_parser_errors():
 
 
 def test_complex_regex_rejected_for_gbnf():
-    g = Grammar.from_rules({"a": '/(foo|bar)+baz/'}, root="a")
+    g = Grammar.from_rules({"a": "/(foo|bar)+baz/"}, root="a")
     with pytest.raises(GrammarError, match="too complex"):
         g.to_gbnf()
 

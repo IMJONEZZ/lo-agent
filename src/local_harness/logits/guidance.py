@@ -51,8 +51,12 @@ def cfg_generate(
             out.append(token)
             logprobs.append(float(torch.log_softmax(scores, dim=-1)[0, token]))
 
-    return NativeResult(text=backend.tokenizer.decode(out), token_ids=out, logprobs=logprobs,
-                        meta={"cfg_scale": scale})
+    return NativeResult(
+        text=backend.tokenizer.decode(out),
+        token_ids=out,
+        logprobs=logprobs,
+        meta={"cfg_scale": scale},
+    )
 
 
 def contrastive_generate(
@@ -85,5 +89,6 @@ def contrastive_generate(
             out.append(token)
             logprobs.append(float(lp_e[0, token]))
 
-    return NativeResult(text=expert.tokenizer.decode(out), token_ids=out, logprobs=logprobs,
-                        meta={"alpha": alpha})
+    return NativeResult(
+        text=expert.tokenizer.decode(out), token_ids=out, logprobs=logprobs, meta={"alpha": alpha}
+    )

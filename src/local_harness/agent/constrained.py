@@ -28,7 +28,7 @@ _DESCRIPTION = (
     "Have the model write text that is guaranteed to follow a format. Give `prompt` "
     "(what to write) and exactly one of: `skill` (a named grammar: {skills}), "
     "`json_schema` (a JSON Schema the output must match), or `grammar` (rules, one per "
-    "line, as `name ::= body`, with a rule called `root`; bodies use \"literals\", rule "
+    'line, as `name ::= body`, with a rule called `root`; bodies use "literals", rule '
     "names, [character classes], ( ), |, ?, * and +). Use it whenever text you write "
     "must match a format exactly: a command in a given grammar, JSON that must fit a "
     "schema, a single read-only SQL SELECT. Returns the text."
@@ -40,9 +40,11 @@ _CHAR_CLASS = re.compile(r'"(?:[^"\\]|\\.)*"|/(?:[^/\\]|\\.)*/|\[(?:[^\]\\]|\\.)
 
 def _classes_to_regex(body: str) -> str:
     """lo's grammar syntax writes character classes as /[0-9]/; accept GBNF's bare [0-9]."""
+
     def swap(m: re.Match) -> str:
         tok = m.group(0)
         return f"/{tok}/" if tok.startswith("[") else tok
+
     return _CHAR_CLASS.sub(swap, body)
 
 
@@ -68,8 +70,13 @@ def constrained_tool(client, caps: Callable[[], Any], skills_dir=None, seed: int
     registry = SkillRegistry(skills_dir)
     calls = {"n": 0}
 
-    async def generate_constrained(prompt: str, skill: str = "", json_schema: Any = None,
-                                   grammar: str = "", max_tokens: int = 1024) -> str:
+    async def generate_constrained(
+        prompt: str,
+        skill: str = "",
+        json_schema: Any = None,
+        grammar: str = "",
+        max_tokens: int = 1024,
+    ) -> str:
         from ..skills.exec import generate_with_skill
 
         given = [x for x in (skill, json_schema, grammar) if x]
@@ -86,13 +93,16 @@ def constrained_tool(client, caps: Callable[[], Any], skills_dir=None, seed: int
             else:
                 from ..skills.ir import Grammar
 
-                chosen = Skill(name="inline_grammar",
-                               grammar=Grammar.from_rules(rules_from_text(grammar), root="root"))
+                chosen = Skill(
+                    name="inline_grammar",
+                    grammar=Grammar.from_rules(rules_from_text(grammar), root="root"),
+                )
         except Exception as e:  # noqa: BLE001 — the model sees why, and can fix its input
             return f"error: couldn't use that constraint: {e}"
         calls["n"] += 1
-        result = await generate_with_skill(client, caps(), chosen, prompt,
-                                           seed=seed + calls["n"], max_tokens=max_tokens)
+        result = await generate_with_skill(
+            client, caps(), chosen, prompt, seed=seed + calls["n"], max_tokens=max_tokens
+        )
         if not result.valid:
             return f"error: the text didn't match after {result.attempts} attempts:\n{result.text}"
         return result.text
@@ -106,10 +116,14 @@ def constrained_tool(client, caps: Callable[[], Any], skills_dir=None, seed: int
             "properties": {
                 "prompt": {"type": "string", "description": "what the text should say"},
                 "skill": {"type": "string", "description": "a named grammar skill"},
-                "json_schema": {"type": "object",
-                                "description": "a JSON Schema the output must match"},
-                "grammar": {"type": "string",
-                            "description": "rules as `name ::= body` lines, root rule `root`"},
+                "json_schema": {
+                    "type": "object",
+                    "description": "a JSON Schema the output must match",
+                },
+                "grammar": {
+                    "type": "string",
+                    "description": "rules as `name ::= body` lines, root rule `root`",
+                },
                 "max_tokens": {"type": "integer", "description": "length limit (default 1024)"},
             },
             "required": ["prompt"],

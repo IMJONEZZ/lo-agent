@@ -189,9 +189,7 @@ def test_config_preserves_tui_keys(cfg_path, capsys):
 
 def test_doctor_dead_upstream_diagnoses_and_fails(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_CONFIG_PATH", str(tmp_path / "config.json"))
-    args = SimpleNamespace(
-        url="http://127.0.0.1:9", model="", db=str(tmp_path / "h.db")
-    )
+    args = SimpleNamespace(url="http://127.0.0.1:9", model="", db=str(tmp_path / "h.db"))
     with pytest.raises(SystemExit) as e:
         asyncio.run(cli.cmd_doctor(args))
     assert e.value.code == 1
@@ -240,13 +238,21 @@ def test_completion_scripts_cover_commands_and_flags(shell, needle, capsys):
 
 def _seed_answer(log, task, answer):
     rid = log.create_run(task)
-    log.append(rid, MODEL_CALL, {
-        "call_index": 0,
-        "response": {"choices": [{
-            "message": {"role": "assistant", "content": answer},
-            "finish_reason": "stop",
-        }]},
-    })
+    log.append(
+        rid,
+        MODEL_CALL,
+        {
+            "call_index": 0,
+            "response": {
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": answer},
+                        "finish_reason": "stop",
+                    }
+                ]
+            },
+        },
+    )
     return rid
 
 

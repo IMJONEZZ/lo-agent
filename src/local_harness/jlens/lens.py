@@ -74,8 +74,12 @@ class JacobianLensGGUF:
         biases: dict[int, np.ndarray] | None = None,
         h_rms: dict[int, float] | None = None,
     ) -> None:
-        self.jacobians = {int(l): np.ascontiguousarray(J, dtype=np.float32) for l, J in jacobians.items()}
-        self.biases = {int(l): np.ascontiguousarray(b, dtype=np.float32) for l, b in (biases or {}).items()}
+        self.jacobians = {
+            int(l): np.ascontiguousarray(J, dtype=np.float32) for l, J in jacobians.items()
+        }
+        self.biases = {
+            int(l): np.ascontiguousarray(b, dtype=np.float32) for l, b in (biases or {}).items()
+        }
         self.source_layers = sorted(self.jacobians)
         self.d_model = int(d_model)
         self.n_prompts = int(n_prompts)
@@ -164,7 +168,9 @@ class JacobianLensGGUF:
             name = tensor.name
             if name.startswith("jlens.J."):
                 layer = int(name.split(".")[-1])
-                jacobians[layer] = np.asarray(tensor.data, dtype=np.float32).reshape(d_model, d_model)
+                jacobians[layer] = np.asarray(tensor.data, dtype=np.float32).reshape(
+                    d_model, d_model
+                )
             elif name.startswith("jlens.b."):
                 layer = int(name.split(".")[-1])
                 biases[layer] = np.asarray(tensor.data, dtype=np.float32).reshape(d_model)
@@ -185,7 +191,9 @@ class JacobianLensGGUF:
     # ------------------------------------------------------------------ #
 
     @classmethod
-    def identity(cls, *, d_model: int, layers: Sequence[int], base_model: str = "") -> "JacobianLensGGUF":
+    def identity(
+        cls, *, d_model: int, layers: Sequence[int], base_model: str = ""
+    ) -> "JacobianLensGGUF":
         """The logit-lens baseline: ``J_l = I`` at every requested layer."""
         eye = np.eye(d_model, dtype=np.float32)
         return cls(

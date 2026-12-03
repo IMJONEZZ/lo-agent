@@ -43,22 +43,34 @@ class OpenAICompatClient:
         # cut off (the failure that looked like a hang on slow 27B reasoning runs).
         # The connect timeout stays short so an unreachable server fails fast. Pass
         # a float to cap read time explicitly.
-        to = httpx.Timeout(timeout, connect=15.0) if timeout is not None \
+        to = (
+            httpx.Timeout(timeout, connect=15.0)
+            if timeout is not None
             else httpx.Timeout(None, connect=15.0)
+        )
         self._http = httpx.AsyncClient(
             base_url=self.base_url, headers=headers, timeout=to, transport=transport
         )
 
     # Grammar/guided-decoding params the server applies on chat-completions; the
     # Responses logprobs path can't carry them, so a request using one stays on chat.
-    _GRAMMAR_KEYS = ("grammar", "guided_grammar", "guided_json", "guided_regex",
-                     "json_schema", "response_format")
+    _GRAMMAR_KEYS = (
+        "grammar",
+        "guided_grammar",
+        "guided_json",
+        "guided_regex",
+        "json_schema",
+        "response_format",
+    )
 
     async def chat(self, request: GenerationRequest) -> GenerationResponse:
         extra = request.sampling.extra or {}
-        if (self.logprobs_via_responses and request.sampling.logprobs
-                and not request.tools
-                and not any(k in extra for k in self._GRAMMAR_KEYS)):
+        if (
+            self.logprobs_via_responses
+            and request.sampling.logprobs
+            and not request.tools
+            and not any(k in extra for k in self._GRAMMAR_KEYS)
+        ):
             return await self._responses_chat(request)
         body = request.to_body(self.model)
         return await self.chat_body(body)
@@ -150,7 +162,9 @@ class OpenAICompatClient:
                     reasoning.append(reasoning_delta)
                     on_delta("reasoning", reasoning_delta)
                 for tc in delta.get("tool_calls") or []:
-                    slot = tool_calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "args": ""})
+                    slot = tool_calls.setdefault(
+                        tc.get("index", 0), {"id": "", "name": "", "args": ""}
+                    )
                     if tc.get("id"):
                         slot["id"] = tc["id"]
                     fn = tc.get("function") or {}
@@ -171,8 +185,11 @@ class OpenAICompatClient:
             msg["reasoning_content"] = "".join(reasoning)
         if tool_calls:
             msg["tool_calls"] = [
-                {"id": s["id"], "type": "function",
-                 "function": {"name": s["name"], "arguments": s["args"]}}
+                {
+                    "id": s["id"],
+                    "type": "function",
+                    "function": {"name": s["name"], "arguments": s["args"]},
+                }
                 for _, s in sorted(tool_calls.items())
             ]
         choice: dict[str, Any] = {"index": 0, "message": msg, "finish_reason": finish}
@@ -181,7 +198,9 @@ class OpenAICompatClient:
         raw = {"choices": [choice], "usage": usage}
         return GenerationResponse.from_chat_response(raw, timing_ms)
 
-    async def complete_raw(self, prompt: str, body_extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def complete_raw(
+        self, prompt: str, body_extra: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Raw /v1/completions — prefill, FIM, budget forcing (Tier 2 features)."""
         body: dict[str, Any] = {"model": self.model, "prompt": prompt}
         if body_extra:

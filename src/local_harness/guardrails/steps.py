@@ -46,15 +46,17 @@ class StepEnforcer:
         if terminal and not self.satisfied():
             self.premature_attempts += 1
             return Nudge(
-                role="user", kind="step",
-                content=step_nudge(terminal[0].name, self.pending(),
-                                   tier=self.premature_attempts),
+                role="user",
+                kind="step",
+                content=step_nudge(terminal[0].name, self.pending(), tier=self.premature_attempts),
             )
         for tc in tool_calls:
             missing = [p for p in self.prerequisites.get(tc.name, []) if p not in self.completed]
             if missing:
                 return Nudge(
-                    role="tool", kind="prerequisite", tool_call_id=tc.id,
+                    role="tool",
+                    kind="prerequisite",
+                    tool_call_id=tc.id,
                     content=prerequisite_nudge(tc.name, missing),
                 )
         return None
@@ -65,7 +67,7 @@ class StepEnforcer:
             return None
         self.premature_attempts += 1
         return Nudge(
-            role="user", kind="step",
-            content=step_nudge("a final answer", self.pending(),
-                               tier=self.premature_attempts),
+            role="user",
+            kind="step",
+            content=step_nudge("a final answer", self.pending(), tier=self.premature_attempts),
         )

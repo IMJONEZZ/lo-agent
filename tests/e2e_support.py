@@ -87,9 +87,7 @@ def start_server(
         client_factory=lambda url, model: OpenAICompatClient(
             url,
             model,
-            transport=delayed_transport(mock, chat_delay)
-            if chat_delay
-            else mock.transport(),
+            transport=delayed_transport(mock, chat_delay) if chat_delay else mock.transport(),
         ),
     )
     port = _free_port()
@@ -140,9 +138,7 @@ def start_mock_upstream(mock: MockLlamaCpp):
             for k, v in resp.headers.items()
             if k.lower() != "content-length"
         ]
-        await send(
-            {"type": "http.response.start", "status": resp.status_code, "headers": headers}
-        )
+        await send({"type": "http.response.start", "status": resp.status_code, "headers": headers})
         await send({"type": "http.response.body", "body": resp.content})
 
     port = _free_port()
@@ -214,10 +210,7 @@ def _svg_lines(svg: str) -> list[str]:
         text = html.unescape(content).replace("\xa0", " ").replace("\n", "")
         if text:
             rows.setdefault(y, []).append((x, text))
-    return [
-        "".join(t for _, t in sorted(runs)).rstrip()
-        for y, runs in sorted(rows.items())
-    ]
+    return ["".join(t for _, t in sorted(runs)).rstrip() for y, runs in sorted(rows.items())]
 
 
 class PilotDriver:
@@ -403,9 +396,7 @@ def scripted_chat(scenario: Scenario, tmp_path=None):
     if name == "plan-approve-build":
 
         def plan(body: dict) -> dict:
-            sys_and_user = " ".join(
-                str(m.get("content") or "") for m in body["messages"]
-            )
+            sys_and_user = " ".join(str(m.get("content") or "") for m in body["messages"])
             if "approved. Implement it now" in sys_and_user:
                 return _final("All steps applied. FINISHED-OK")
             return _final(
@@ -419,9 +410,7 @@ def scripted_chat(scenario: Scenario, tmp_path=None):
 
         def rewind(body: dict) -> dict:
             user = " ".join(
-                str(m.get("content") or "")
-                for m in body["messages"]
-                if m.get("role") == "user"
+                str(m.get("content") or "") for m in body["messages"] if m.get("role") == "user"
             )
             if "SEC and OND-ANSWER" in user:
                 return _final("SECOND-ANSWER")

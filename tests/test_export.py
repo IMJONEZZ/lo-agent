@@ -34,8 +34,7 @@ from mocks import chat_response
 LONG_RESULT = "".join(f"line {i:04d}\n" for i in range(600))  # ~6000 chars, past the cut
 
 
-def _call(log, rid, *, content=None, reasoning=None, field="reasoning_content",
-          tool_calls=None):
+def _call(log, rid, *, content=None, reasoning=None, field="reasoning_content", tool_calls=None):
     resp = chat_response(content=content, tool_calls=tool_calls)
     if reasoning is not None:
         resp["choices"][0]["message"][field] = reasoning
@@ -47,14 +46,27 @@ def _seed(db) -> tuple[EventLog, str]:
     a guardrail nudge and a failed end."""
     log = EventLog(db)
     rid = log.create_run("check the build")
-    _call(log, rid, reasoning="I should list the files first.",
-          tool_calls=[("c1", "list_dir", '{"path": "."}')])
-    log.append(rid, TOOL_CALL, {"name": "list_dir", "arguments": '{"path": "."}',
-                                "result": LONG_RESULT})
-    log.append(rid, GUARDRAIL, {"call_index": 1, "action": "nudge", "kind": "loop",
-                                "rescued": False, "reason": None,
-                                "nudge": {"role": "tool", "content": "You already ran that.",
-                                          "tool_call_id": "c1"}})
+    _call(
+        log,
+        rid,
+        reasoning="I should list the files first.",
+        tool_calls=[("c1", "list_dir", '{"path": "."}')],
+    )
+    log.append(
+        rid, TOOL_CALL, {"name": "list_dir", "arguments": '{"path": "."}', "result": LONG_RESULT}
+    )
+    log.append(
+        rid,
+        GUARDRAIL,
+        {
+            "call_index": 1,
+            "action": "nudge",
+            "kind": "loop",
+            "rescued": False,
+            "reason": None,
+            "nudge": {"role": "tool", "content": "You already ran that.", "tool_call_id": "c1"},
+        },
+    )
     log.append(rid, USER_MESSAGE, {"content": "This is your FINAL turn.", "source": "harness"})
     _call(log, rid, content="Done listing.", reasoning="Wrap up.", field="reasoning")
     log.append(rid, RUN_FAILED, {"error": "max_steps exceeded"})
@@ -129,8 +141,11 @@ def test_run_tags_merge_in_log_order_and_show_in_the_full_view(tmp_path):
     rid = log.create_run("t")
     log.tag_run(rid, {"dag": "agents-memory-finish", "tool": "memory"})
     log.tag_run(rid, {"tool": "session_search", "round": 2})
-    assert log.run_tags(rid) == {"dag": "agents-memory-finish", "tool": "session_search",
-                                 "round": 2}
+    assert log.run_tags(rid) == {
+        "dag": "agents-memory-finish",
+        "tool": "session_search",
+        "round": 2,
+    }
     assert [e.type for e in log.events(rid)].count(RUN_TAG) == 2
     assert log.run(rid).status == "running"  # a tag isn't an end event
     assert log.run_tags(log.create_run("untagged")) == {}
@@ -143,8 +158,7 @@ def test_run_tags_merge_in_log_order_and_show_in_the_full_view(tmp_path):
 def test_cmd_export_full_flag(tmp_path, capsys):
     db = str(tmp_path / "e.db")
     _, rid = _seed(db)
-    cli.cmd_export(cli.build_parser().parse_args(["export", "--db", db, rid, "--stdout",
-                                                  "--full"]))
+    cli.cmd_export(cli.build_parser().parse_args(["export", "--db", db, rid, "--stdout", "--full"]))
     out = capsys.readouterr().out
     assert "line 0599" in out and "max_steps exceeded" in out
     cli.cmd_export(cli.build_parser().parse_args(["export", "--db", db, rid, "--stdout"]))
@@ -155,16 +169,29 @@ def test_full_view_shows_goal_rounds_compaction_and_a_fatal_guardrail(tmp_path):
     log = EventLog(str(tmp_path / "e.db"))
     rid = log.create_run("make the tests pass")
     log.append(rid, GOAL_ROUND, {"round": 1, "source": "goal"})
-    log.append(rid, CONTEXT_COMPACTED, {"method": "summary", "before_tokens": 9000,
-                                        "after_tokens": 1200})
-    log.append(rid, GUARDRAIL, {"call_index": 3, "action": "fatal", "kind": None,
-                                "rescued": False, "reason": "doom loop: grep called 6 times"})
-    log.append(rid, GOAL_JUDGE, {"round": 1, "mode": "verdict", "answer": "not yet met",
-                                 "reason": "2 tests still fail"})
-    log.append(rid, GOAL_VERIFY, {"round": 1, "command": "pytest -q", "exit_code": 1,
-                                  "output": "2 failed"})
-    log.append(rid, GOAL_STATUS, {"status": "paused", "reason": "paused by the user",
-                                  "round": 1})
+    log.append(
+        rid, CONTEXT_COMPACTED, {"method": "summary", "before_tokens": 9000, "after_tokens": 1200}
+    )
+    log.append(
+        rid,
+        GUARDRAIL,
+        {
+            "call_index": 3,
+            "action": "fatal",
+            "kind": None,
+            "rescued": False,
+            "reason": "doom loop: grep called 6 times",
+        },
+    )
+    log.append(
+        rid,
+        GOAL_JUDGE,
+        {"round": 1, "mode": "verdict", "answer": "not yet met", "reason": "2 tests still fail"},
+    )
+    log.append(
+        rid, GOAL_VERIFY, {"round": 1, "command": "pytest -q", "exit_code": 1, "output": "2 failed"}
+    )
+    log.append(rid, GOAL_STATUS, {"status": "paused", "reason": "paused by the user", "round": 1})
     md = transcript_markdown(log, rid, full=True)
     assert "\n## Goal round 1\n" in md
     assert "*context compacted: 9000 → 1200 tokens (summary)*" in md

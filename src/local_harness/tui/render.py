@@ -111,22 +111,22 @@ THEMES: dict[str, Palette] = {
         # magenta reasoning, one warm gold, semantic red) — not a six-hue rainbow.
         Palette(
             "osaka-jade",
-            jade="#2dd5b7",        # primary — signature bright aqua-jade
+            jade="#2dd5b7",  # primary — signature bright aqua-jade
             jade_bright="#8cd3cb",  # cyan-bright — emphasis
-            jade_deep="#509475",    # muted teal — quiet borders / scrollbar
-            gold="#e5c736",         # warm yellow — tools / the single warm accent
-            gold_deep="#b89a2e",    # dimmed gold — highlighted borders
-            sakura="#d2689c",       # magenta — reasoning / second accent
-            rose="#ff5345",         # red — errors
-            amber="#e0a94b",        # warm amber — working / resample
-            cream="#c1c497",        # warm khaki — body text / answers (the signature)
-            grey="#53685b",         # desaturated green-grey — chrome / separators
-            mute="#9aa88a",         # dim olive — "unsure" tokens
-            ink="#111c18",          # near-black — chip fg on an accent bg
-            info="#549e6a",         # green accent — assistant / info borders
-            bg="#111c18",           # deep jade-black base
-            surface="#1a2520",      # lifted panel
-            panel="#23372b",        # element / status background
+            jade_deep="#509475",  # muted teal — quiet borders / scrollbar
+            gold="#e5c736",  # warm yellow — tools / the single warm accent
+            gold_deep="#b89a2e",  # dimmed gold — highlighted borders
+            sakura="#d2689c",  # magenta — reasoning / second accent
+            rose="#ff5345",  # red — errors
+            amber="#e0a94b",  # warm amber — working / resample
+            cream="#c1c497",  # warm khaki — body text / answers (the signature)
+            grey="#53685b",  # desaturated green-grey — chrome / separators
+            mute="#9aa88a",  # dim olive — "unsure" tokens
+            ink="#111c18",  # near-black — chip fg on an accent bg
+            info="#549e6a",  # green accent — assistant / info borders
+            bg="#111c18",  # deep jade-black base
+            surface="#1a2520",  # lifted panel
+            panel="#23372b",  # element / status background
             code_theme="nord",
         ),
         # Osaka Midnight — the real osaka-jade DNA taken deeper: the same aqua-jade
@@ -135,22 +135,22 @@ THEMES: dict[str, Palette] = {
         # theme above, not a different palette (ground stays above pure black).
         Palette(
             "osaka-midnight",
-            jade="#29c3a7",         # primary — aqua-jade, a shade calmer than #2dd5b7
+            jade="#29c3a7",  # primary — aqua-jade, a shade calmer than #2dd5b7
             jade_bright="#7ec9c0",  # cyan-bright — emphasis
-            jade_deep="#457f68",    # muted teal — quiet borders / scrollbar
-            gold="#d4b833",         # warm yellow — tools, dimmed from #e5c736
-            gold_deep="#a88d2c",    # dimmed gold — highlighted borders
-            sakura="#c8629a",       # magenta — reasoning / second accent
-            rose="#ec4d40",         # red — errors
-            amber="#d19a45",        # warm amber — working / resample
-            cream="#b8bd93",        # warm khaki — body text, a touch dimmer than jade's
-            grey="#4c5f53",         # desaturated green-grey — chrome / separators
-            mute="#8a9a80",         # dim olive — "unsure" tokens
-            ink="#0d1814",          # near-black — chip fg on an accent bg
-            info="#4c8c60",         # green accent — assistant / info borders
-            bg="#0d1814",           # deeper jade-black than the default
-            surface="#142019",      # lifted panel
-            panel="#1d2e25",        # element / status background
+            jade_deep="#457f68",  # muted teal — quiet borders / scrollbar
+            gold="#d4b833",  # warm yellow — tools, dimmed from #e5c736
+            gold_deep="#a88d2c",  # dimmed gold — highlighted borders
+            sakura="#c8629a",  # magenta — reasoning / second accent
+            rose="#ec4d40",  # red — errors
+            amber="#d19a45",  # warm amber — working / resample
+            cream="#b8bd93",  # warm khaki — body text, a touch dimmer than jade's
+            grey="#4c5f53",  # desaturated green-grey — chrome / separators
+            mute="#8a9a80",  # dim olive — "unsure" tokens
+            ink="#0d1814",  # near-black — chip fg on an accent bg
+            info="#4c8c60",  # green accent — assistant / info borders
+            bg="#0d1814",  # deeper jade-black than the default
+            surface="#142019",  # lifted panel
+            panel="#1d2e25",  # element / status background
             code_theme="nord",
         ),
         # Sakura — pink-forward on a soft dark plum (no black), accents eased.
@@ -179,22 +179,22 @@ THEMES: dict[str, Palette] = {
         # darkened for contrast on paper. The faithful light half of the default theme.
         Palette(
             "osaka-light",
-            jade="#1faa90",         # primary — lightCyan
+            jade="#1faa90",  # primary — lightCyan
             jade_bright="#0e9e84",  # deeper aqua for emphasis on paper
-            jade_deep="#3d7560",    # lightBlue — muted teal borders
-            gold="#b5a020",         # lightYellow — tools / warm accent
-            gold_deep="#8a5e10",    # dimmer gold — highlighted borders
-            sakura="#a8527a",       # lightMagenta — reasoning / second accent
-            rose="#c7392d",         # lightRed — errors
-            amber="#b5632a",        # warm amber — working / resample
-            cream="#111c18",        # lightFg0 — near-black body text on paper
-            grey="#53685b",         # lightGray — chrome / separators
-            mute="#5e655c",         # muted olive — "unsure" tokens
-            ink="#f6f5dd",          # lightBg0 — paper, chip fg on an accent bg
-            info="#3d7a52",         # lightGreen — assistant / info borders
-            bg="#f6f5dd",           # lightBg0 — warm paper
-            surface="#e8e7cc",      # lightBg1 — lifted panel
-            panel="#d5d4b8",        # lightBg2 — element / status background
+            jade_deep="#3d7560",  # lightBlue — muted teal borders
+            gold="#b5a020",  # lightYellow — tools / warm accent
+            gold_deep="#8a5e10",  # dimmer gold — highlighted borders
+            sakura="#a8527a",  # lightMagenta — reasoning / second accent
+            rose="#c7392d",  # lightRed — errors
+            amber="#b5632a",  # warm amber — working / resample
+            cream="#111c18",  # lightFg0 — near-black body text on paper
+            grey="#53685b",  # lightGray — chrome / separators
+            mute="#5e655c",  # muted olive — "unsure" tokens
+            ink="#f6f5dd",  # lightBg0 — paper, chip fg on an accent bg
+            info="#3d7a52",  # lightGreen — assistant / info borders
+            bg="#f6f5dd",  # lightBg0 — warm paper
+            surface="#e8e7cc",  # lightBg1 — lifted panel
+            panel="#d5d4b8",  # lightBg2 — element / status background
             code_theme="friendly",
             dark=False,
         ),
@@ -375,8 +375,7 @@ def _guardrail(p: dict) -> RenderableType | None:
         return Text(f"🛑 guardrail fatal: {p.get('reason')}", style="bold " + ROSE)
     if p.get("rescued"):
         names = ", ".join(
-            tc.get("function", {}).get("name", "?")
-            for tc in p.get("rescued_calls") or []
+            tc.get("function", {}).get("name", "?") for tc in p.get("rescued_calls") or []
         )
         return Text(f"🛟 rescued tool call(s) from text: {names}", style=C_SAKURA)
     nudge = p.get("nudge")
@@ -410,9 +409,7 @@ def chat_badges(p: dict) -> Text:
     s = p.get("logprob_summary")
     if s and s.get("mean_logprob") is not None:
         # mean token logprob — a surface-form/surprisal signal, NOT correctness.
-        bits.append(
-            (f"logprob {s['mean_logprob']:+.2f}", confidence_style(s["mean_logprob"]))
-        )
+        bits.append((f"logprob {s['mean_logprob']:+.2f}", confidence_style(s["mean_logprob"])))
     if p.get("timing_ms"):
         bits.append((f"{p['timing_ms'] / 1000:.1f}s", "dim"))
     if p.get("grammar_valid"):
@@ -431,14 +428,8 @@ def confidence_text(lp_content: list) -> Text:
     unsure flagged. Confidence shown as visual weight, no numbers."""
     out = Text()
     for tok in lp_content:
-        token = (
-            tok.get("token", "") if isinstance(tok, dict) else getattr(tok, "token", "")
-        )
-        lp = (
-            tok.get("logprob", 0.0)
-            if isinstance(tok, dict)
-            else getattr(tok, "logprob", 0.0)
-        )
+        token = tok.get("token", "") if isinstance(tok, dict) else getattr(tok, "token", "")
+        lp = tok.get("logprob", 0.0) if isinstance(tok, dict) else getattr(tok, "logprob", 0.0)
         if lp > -0.3:
             style = C_ANSWER  # confident
         elif lp > -1.5:
@@ -573,9 +564,7 @@ def code_artifact(
 
 
 def _artifact_title(glyph: str, path: str, *, bg: str) -> Text:
-    return Text.assemble(
-        (f" {glyph} ", f"bold {INK} on {bg}"), ("  ", ""), (path, "bold " + GOLD)
-    )
+    return Text.assemble((f" {glyph} ", f"bold {INK} on {bg}"), ("  ", ""), (path, "bold " + GOLD))
 
 
 def file_artifact(
@@ -586,18 +575,14 @@ def file_artifact(
     n = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
     title = _artifact_title("✎ created" if created else "✎ wrote", path, bg=JADE)
     sub = Text(f"{lang} · {n} line{'' if n == 1 else 's'}", style=C_DIM)
-    return code_artifact(
-        content, lang, title=title, subtitle=sub, border=B_OK, max_lines=max_lines
-    )
+    return code_artifact(content, lang, title=title, subtitle=sub, border=B_OK, max_lines=max_lines)
 
 
 def diff_artifact(path: str, old: str, new: str) -> RenderableType:
     """A file edit as a unified diff, +added in jade / −removed in rose."""
     import difflib
 
-    rows = list(
-        difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2)
-    )
+    rows = list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))
     body = Text()
     for ln in rows[2:]:  # drop the ---/+++ file header
         if ln.startswith("@@"):
@@ -623,9 +608,7 @@ def diff_artifact(path: str, old: str, new: str) -> RenderableType:
     )
 
 
-def plan_artifact(
-    text: str, *, title: str = "plan", subtitle: str | None = None
-) -> RenderableType:
+def plan_artifact(text: str, *, title: str = "plan", subtitle: str | None = None) -> RenderableType:
     """A single plan, rendered as Markdown inside a sakura-bordered card — what the
     model proposes in plan mode, shown beautifully so it can be read/approved/edited."""
     return Panel(
@@ -769,15 +752,11 @@ def chat_tool(p: dict) -> RenderableType:
     # Beautiful artifacts for file activity — the whole point of seeing it inline.
     path = parsed.get("path", "")
     if name == "write_file":
-        return Group(
-            head, file_artifact(path, parsed.get("content") or "", created=True)
-        )
+        return Group(head, file_artifact(path, parsed.get("content") or "", created=True))
     if name == "edit_file":
         return Group(
             head,
-            diff_artifact(
-                path, parsed.get("old_string") or "", parsed.get("new_string") or ""
-            ),
+            diff_artifact(path, parsed.get("old_string") or "", parsed.get("new_string") or ""),
         )
     if name == "read_file":
         # the result IS the file content — highlight it by extension
@@ -815,9 +794,7 @@ def welcome_panel(model: str, caps) -> RenderableType:
     body.append("unlocked here   ", "dim")
     body.append("  ·  ".join(feats) or "basic agent loop", "green")
     body.append("\n\ntype a task and press Enter", "dim italic")
-    body.append(
-        "   ·  /help commands  ·  ^o connect  ·  ^t history  ·  Esc stops a turn", "dim"
-    )
+    body.append("   ·  /help commands  ·  ^o connect  ·  ^t history  ·  Esc stops a turn", "dim")
     return Panel(
         body,
         title="✦ local_harness",
@@ -875,6 +852,8 @@ def frontier_table(prompt_tok: int, completion_tok: int) -> list[tuple[str, floa
         for name, (pin, pout) in FRONTIER_PRICES.items()
     ]
     return sorted(rows, key=lambda r: -r[1])
+
+
 # _SEP and _CTX_COLORS are set by set_palette() (they depend on the active theme).
 
 
@@ -911,9 +890,9 @@ def ability_glyphs(caps) -> list[str]:
     if caps.kv_snapshot or caps.parallel_n:
         g.append("fork")
     if getattr(caps, "interventions", False):
-        g.append("⊹steer")          # Rung 6: read + write the residual stream
+        g.append("⊹steer")  # Rung 6: read + write the residual stream
     elif getattr(caps, "activations", False):
-        g.append("⊹lens")           # Rung 6: read-only (inspect)
+        g.append("⊹lens")  # Rung 6: read-only (inspect)
     return g
 
 
@@ -952,11 +931,7 @@ def status_bar(
         out.append(" ".join(glyphs), style=C_DIM)
     if ctx is not None:
         label, frac = ctx
-        color = (
-            C_OK
-            if (frac is None or frac < 0.70)
-            else (C_TOOL if frac < 0.85 else C_ERR)
-        )
+        color = C_OK if (frac is None or frac < 0.70) else (C_TOOL if frac < 0.85 else C_ERR)
         out.append(*_SEP)
         out.append("ctx ", style=C_DIM)
         out.append(label, style="bold " + color)
@@ -1080,22 +1055,17 @@ def usage_panel(
         body.append(f"    {name:<18}", style=C_DIM)
         body.append(f"~{_money(cost)}\n", style="bold " + C_ANSWER)
     body.append(
-        "  local marginal cost is zero, so best-of-N and background learning "
-        "are free.\n\n",
+        "  local marginal cost is zero, so best-of-N and background learning " "are free.\n\n",
         style=C_DIM,
     )
 
     body.append("determinism\n", style="bold")
     if deterministic:
         body.append("  ⟲ bit-exact & replayable", style=C_OK)
-        body.append(
-            "   every call logs its seed; ^r re-runs identically.\n\n", style=C_DIM
-        )
+        body.append("   every call logs its seed; ^r re-runs identically.\n\n", style=C_DIM)
     else:
         body.append("  ⟲ best-effort", style=C_TOOL)
-        body.append(
-            "   this server doesn't pin a seed — replay may drift.\n\n", style=C_DIM
-        )
+        body.append("   this server doesn't pin a seed — replay may drift.\n\n", style=C_DIM)
 
     body.append("token surprisal\n", style="bold")
     bands = stats["conf"]
@@ -1275,17 +1245,13 @@ def memory_panel(
         body.append(Text(title, style="bold " + C_GOLD))
         text = content.strip()
         body.append(
-            Padding(
-                Text(text or "(empty)", style=C_ANSWER if text else C_DIM), (0, 0, 1, 2)
-            )
+            Padding(Text(text or "(empty)", style=C_ANSWER if text else C_DIM), (0, 0, 1, 2))
         )
     if recall:
         body.append(Text("relevant past runs (recall)", style="bold " + C_SAKURA))
         for kind, text in recall:
             body.append(
-                Padding(
-                    Text.assemble((f"[{kind}] ", C_DIM), (text, C_ANSWER)), (0, 0, 0, 2)
-                )
+                Padding(Text.assemble((f"[{kind}] ", C_DIM), (text, C_ANSWER)), (0, 0, 0, 2))
             )
     return Panel(
         Group(*body),
@@ -1348,20 +1314,12 @@ def plan_fork_panel(candidates: list) -> RenderableType:
         text = str(_cand_field(c, "text", str(c))).strip()
         if i == 0:
             parts.append(
-                Text.assemble(
-                    ("\n★ chosen", "bold " + C_OK), (f"   score {score:+.2f}", C_DIM)
-                )
+                Text.assemble(("\n★ chosen", "bold " + C_OK), (f"   score {score:+.2f}", C_DIM))
             )
-            parts.append(
-                plan_artifact(
-                    text, title="winning plan", subtitle=f"score {score:+.2f}"
-                )
-            )
+            parts.append(plan_artifact(text, title="winning plan", subtitle=f"score {score:+.2f}"))
         else:
             parts.append(
-                Text.assemble(
-                    (f"\n  #{i + 1}", "bold " + C_DIM), (f"  score {score:+.2f}", C_DIM)
-                )
+                Text.assemble((f"\n  #{i + 1}", "bold " + C_DIM), (f"  score {score:+.2f}", C_DIM))
             )
             parts.append(Padding(Text(_truncate(text, 240), style=C_DIM), (0, 0, 0, 4)))
     return Panel(
@@ -1377,13 +1335,9 @@ def chat_render_event(ev: Event, show_thinking: bool = True) -> RenderableType |
     """One event -> one chat-stream element (None = skip)."""
     p = ev.payload
     if ev.type == RUN_STARTED:
-        return Text.assemble(
-            ("\n› ", "bold " + C_USER), (p.get("task", ""), "bold " + C_USER)
-        )
+        return Text.assemble(("\n› ", "bold " + C_USER), (p.get("task", ""), "bold " + C_USER))
     if ev.type == USER_MESSAGE:  # a follow-up turn — show what the user said
-        return Text.assemble(
-            ("\n› ", "bold " + C_USER), (p.get("content", ""), "bold " + C_USER)
-        )
+        return Text.assemble(("\n› ", "bold " + C_USER), (p.get("content", ""), "bold " + C_USER))
     if ev.type == MODEL_CALL:
         return chat_assistant(p, show_thinking=show_thinking)
     if ev.type == TOOL_CALL:

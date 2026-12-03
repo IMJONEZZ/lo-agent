@@ -58,7 +58,6 @@ from ..events.log import (
     RUN_COMPLETED,
     RUN_FAILED,
     TOOL_CALL,
-    USER_MESSAGE,
     EventLog,
     explain_db_error,
 )
@@ -232,9 +231,7 @@ class ConnectScreen(ModalScreen[tuple[str, str, str] | None]):
                 password=True,
                 id="c_key",
             )
-            yield Label(
-                "Enter to connect (then pick a model) · Esc to cancel", id="connecthint"
-            )
+            yield Label("Enter to connect (then pick a model) · Esc to cancel", id="connecthint")
 
     def on_mount(self) -> None:
         self.query_one("#c_url", Input).focus()
@@ -267,9 +264,7 @@ class ModelPickerScreen(ModalScreen[str | None]):
         from textual.widgets import OptionList
 
         with Vertical(id="pickbox"):
-            yield Label(
-                f"{len(self._models)} models available — choose one", id="picktitle"
-            )
+            yield Label(f"{len(self._models)} models available — choose one", id="picktitle")
             yield OptionList(*self._models, id="modellist")
             yield Label("↑↓ choose · enter select · esc cancel", id="pickhint")
 
@@ -380,14 +375,10 @@ class RewindScreen(ModalScreen[int | None]):
 
         ol = self.query_one(OptionList)
         for seq, kind, preview in self._points:
-            label = (
-                "the original answer" if kind == "answer" else f"follow-up: {preview}"
-            )
+            label = "the original answer" if kind == "answer" else f"follow-up: {preview}"
             ol.add_option(
                 Option(
-                    Text.assemble(
-                        ("✂ ", "bold " + render.C_RESAMPLE), (label, render.C_ANSWER)
-                    ),
+                    Text.assemble(("✂ ", "bold " + render.C_RESAMPLE), (label, render.C_ANSWER)),
                     id=str(seq),
                 )
             )
@@ -416,10 +407,10 @@ class RenameScreen(ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="renamebox"):
             yield Label(f"Rename conversation {self._run_id[:8]}", id="renametitle")
-            yield Input(value=self._current[:60], placeholder="a name you'll recognize",
-                        id="renameinput")
-            yield Label("enter save · empty clears the name · esc cancel",
-                        id="renamehint")
+            yield Input(
+                value=self._current[:60], placeholder="a name you'll recognize", id="renameinput"
+            )
+            yield Label("enter save · empty clears the name · esc cancel", id="renamehint")
 
     def on_mount(self) -> None:
         box = self.query_one("#renameinput", Input)
@@ -461,9 +452,7 @@ class SnipScreen(ModalScreen[int | None]):
         from textual.widgets import OptionList
 
         with Vertical(id="snipbox"):
-            yield Label(
-                "Snip — collapse a turn to free context (lossless)", id="sniptitle"
-            )
+            yield Label("Snip — collapse a turn to free context (lossless)", id="sniptitle")
             yield OptionList(id="sniplist")
             yield Label("↑↓ choose · enter snip · esc cancel", id="sniphint")
 
@@ -691,14 +680,10 @@ class HarnessApp(App):
         self._live_content = ""  # in-progress streamed answer
         self._live_reasoning = ""  # in-progress streamed thinking
         self._live_ghost = ""  # a resampled (rejected) attempt, ghosted
-        self._live_streams: list[dict] | None = (
-            None  # N concurrent rollouts (fan-out view)
-        )
+        self._live_streams: list[dict] | None = None  # N concurrent rollouts (fan-out view)
         self._live_fan_title = ""
         self._streaming = False
-        self._running_tool: str | None = (
-            None  # a tool currently executing (live indicator)
-        )
+        self._running_tool: str | None = None  # a tool currently executing (live indicator)
         # persistent status-bar / usage state (the ability surface)
         self._stats_dirty = True
         self._stats = {
@@ -722,32 +707,20 @@ class HarnessApp(App):
         self._plan_file: str | None = None
         self._expect_plan = False
         # /context gauge + proactive warnings (computed from the latest MODEL_CALL).
-        self._ctx: tuple[str, float | None] | None = (
-            None  # (label, frac) for the status bar
-        )
-        self._ctx_warn_level = (
-            0  # highest % threshold warned (70, 80); reset on compaction
-        )
-        self._effort = (
-            "medium"  # /effort | /fast — reasoning depth + resample aggressiveness
-        )
+        self._ctx: tuple[str, float | None] | None = None  # (label, frac) for the status bar
+        self._ctx_warn_level = 0  # highest % threshold warned (70, 80); reset on compaction
+        self._effort = "medium"  # /effort | /fast — reasoning depth + resample aggressiveness
         self._vim_enabled = False  # /vim — modal editing on the prompt
         self._vim_mode = "insert"  # insert | normal
         self._vim_pending = ""  # for two-key ops like dd
         self._shell_mode = False  # `!`-prefix shell mode (delete the ! to exit)
         self._pending_shell: list[tuple[str, str]] = []  # (cmd, output) fed to next turn
         self._last_quit = 0.0  # ^C-twice-to-exit timestamp
-        self._active_worker = (
-            None  # the in-flight run worker (for /stop · Esc interrupt)
-        )
-        self._code_mode = (
-            True  # /codemode — model writes code calling tools (default on)
-        )
+        self._active_worker = None  # the in-flight run worker (for /stop · Esc interrupt)
+        self._code_mode = True  # /codemode — model writes code calling tools (default on)
 
     def compose(self) -> ComposeResult:
-        with Collapsible(
-            title="local_harness  ·  connecting…", id="banner", collapsed=False
-        ):
+        with Collapsible(title="local_harness  ·  connecting…", id="banner", collapsed=False):
             yield Static("probing the server…", id="banner_body")
         with Horizontal(id="main"):
             with Vertical(id="runspane"):
@@ -784,8 +757,9 @@ class HarnessApp(App):
         # connection per turn leaked file descriptors, and running out of those is
         # itself one of the ways SQLite starts reporting disk I/O errors.
         self.event_log = EventLog(self.db_path)
-        logger.info("event log %s (journal_mode=%s)",
-                    self.event_log.path, self.event_log.journal_mode)
+        logger.info(
+            "event log %s (journal_mode=%s)", self.event_log.path, self.event_log.journal_mode
+        )
         table = self.query_one(DataTable)
         table.cursor_type = "row"
         table.add_columns("run", "status", "task")
@@ -807,9 +781,7 @@ class HarnessApp(App):
         yield SystemCommand(
             "Connect to provider…", "Switch URL / model / API key", self.action_connect
         )
-        yield SystemCommand(
-            "New conversation", "Clear the screen and start fresh", self.action_new
-        )
+        yield SystemCommand("New conversation", "Clear the screen and start fresh", self.action_new)
         yield SystemCommand(
             "Usage & advantages",
             "Cost saved, determinism, confidence",
@@ -845,36 +817,24 @@ class HarnessApp(App):
             "Roll back to an earlier point (tail archived)",
             self.action_rewind,
         )
-        yield SystemCommand(
-            "Snip", "Collapse a turn to free context (lossless)", self.action_snip
-        )
-        yield SystemCommand(
-            "Theme", "Switch theme (live preview, remembered)", self.action_theme
-        )
+        yield SystemCommand("Snip", "Collapse a turn to free context (lossless)", self.action_snip)
+        yield SystemCommand("Theme", "Switch theme (live preview, remembered)", self.action_theme)
         yield SystemCommand(
             "Cost", "What this session would cost on a frontier API", self.action_cost
         )
         yield SystemCommand(
             "Export transcript", "Write run-<id>.md to the cwd", self._export_transcript
         )
-        yield SystemCommand(
-            "Switch model", "Pick a model the endpoint serves", self.action_model
-        )
-        yield SystemCommand(
-            "Agents (team)", "Lead + spawned workers (/agents)", self.action_agents
-        )
+        yield SystemCommand("Switch model", "Pick a model the endpoint serves", self.action_model)
+        yield SystemCommand("Agents (team)", "Lead + spawned workers (/agents)", self.action_agents)
         yield SystemCommand(
             "Tool sources (MCP)", "Show configured MCP/UTCP sources", self.action_mcp
         )
-        yield SystemCommand(
-            "Vim mode", "Toggle modal editing on the prompt", self.action_vim
-        )
+        yield SystemCommand("Vim mode", "Toggle modal editing on the prompt", self.action_vim)
         yield SystemCommand(
             "Plan-fork", "Fork N candidate plans, pick the best", self.action_plan_fork
         )
-        yield SystemCommand(
-            "Editor", "Edit the plan / transcript in $EDITOR", self._editor_command
-        )
+        yield SystemCommand("Editor", "Edit the plan / transcript in $EDITOR", self._editor_command)
         yield SystemCommand(
             "Approve plan",
             "Switch to build mode and implement the plan",
@@ -923,9 +883,7 @@ class HarnessApp(App):
 
             Path(self.memory_dir).mkdir(parents=True, exist_ok=True)
             # PROJECT.md lives in the cwd's .lo/, so it travels with the codebase.
-            self.notebook = Notebook(
-                self.memory_dir, project_dir=str(Path.cwd() / ".lo")
-            )
+            self.notebook = Notebook(self.memory_dir, project_dir=str(Path.cwd() / ".lo"))
             self._memory = Memory(Path(self.memory_dir) / "memory.db")
             self._tool_registry.register(memory_tool(self.notebook))
             self._tool_registry.register(session_search_tool(self._memory))
@@ -948,12 +906,8 @@ class HarnessApp(App):
             self._set_banner_title(
                 f"local_harness  ·  can't reach {self.client.base_url} — ^o to connect"
             )
-            self.notify(
-                f"can't reach {self.client.base_url}: {e}", severity="error", timeout=10
-            )
-            if (
-                auto_connect_on_fail
-            ):  # surface the connect modal so the default isn't a dead end
+            self.notify(f"can't reach {self.client.base_url}: {e}", severity="error", timeout=10)
+            if auto_connect_on_fail:  # surface the connect modal so the default isn't a dead end
                 self.action_connect()
             return
         self._status_base = f"{self.client.model} · tier {self.caps.tier()}"
@@ -1123,9 +1077,7 @@ class HarnessApp(App):
                                 etype = line.split(":", 1)[1].strip()
                             elif line.startswith("data:"):
                                 data = json.loads(line[5:].strip())
-                                self._ingest_server_event(
-                                    run_id, etype, data.get("payload", {})
-                                )
+                                self._ingest_server_event(run_id, etype, data.get("payload", {}))
                                 if etype in ("run_completed", "run_failed"):
                                     terminal = True
             except Exception as e:
@@ -1234,9 +1186,7 @@ class HarnessApp(App):
         try:
             if self.notebook is not None:
                 text = (self.notebook.memory.read() or "").strip()
-                facts = sum(
-                    1 for ln in text.splitlines() if ln.strip().startswith(("-", "*"))
-                )
+                facts = sum(1 for ln in text.splitlines() if ln.strip().startswith(("-", "*")))
                 if facts:
                     bits.append(f"{facts} notes")
         except Exception:
@@ -1358,9 +1308,7 @@ class HarnessApp(App):
         if self._tool_registry is None:
             return
         self._tool_registry.permissions = (
-            None
-            if self.allow_all
-            else self._preset.permissions(approver=self._approve_tool)
+            None if self.allow_all else self._preset.permissions(approver=self._approve_tool)
         )
         if self._status_base:
             self.sub_title = f"{self._status_base} · {self._preset.name}"
@@ -1472,9 +1420,7 @@ class HarnessApp(App):
         try:
             from ..background.consolidate import consolidate
 
-            n = await consolidate(
-                self.event_log, self._memory, self.client, limit=2
-            )
+            n = await consolidate(self.event_log, self._memory, self.client, limit=2)
             if n:
                 self._stats_dirty = True
                 self._refresh_banner()
@@ -1483,11 +1429,7 @@ class HarnessApp(App):
 
     def _maybe_background(self) -> None:
         """After a run, while the user reads the result (idle), learn for free."""
-        if (
-            self.background_enabled
-            and not self._cycle_running
-            and self._memory is not None
-        ):
+        if self.background_enabled and not self._cycle_running and self._memory is not None:
             self.run_worker(self._background_worker(), exclusive=False)
 
     async def _background_worker(self) -> None:
@@ -1519,9 +1461,7 @@ class HarnessApp(App):
         try:
             report = await replay_run(self.event_log, run_id, self.client)
         except Exception as e:  # noqa: BLE001 — surface the failure instead of dying silently
-            self.query_one(RichLog).write(
-                Text(f"  ⟲ replay: failed — {e}", style="red")
-            )
+            self.query_one(RichLog).write(Text(f"  ⟲ replay: failed — {e}", style="red"))
             return
         self.query_one(RichLog).write(
             Text(
@@ -1594,9 +1534,7 @@ class HarnessApp(App):
         if typed and typed in models:
             return typed
         if typed:
-            self.notify(
-                f"'{typed}' isn't served here — pick from the list", severity="warning"
-            )
+            self.notify(f"'{typed}' isn't served here — pick from the list", severity="warning")
         if len(models) == 1:
             self.notify(f"auto-selected the only model: {models[0]}")
             return models[0]
@@ -1680,9 +1618,7 @@ class HarnessApp(App):
                     ("▌", render.C_RESAMPLE),
                 )
             )
-        if (
-            self._running_tool
-        ):  # a tool is executing — show it so the user isn't in the dark
+        if self._running_tool:  # a tool is executing — show it so the user isn't in the dark
             parts.append(
                 Text.assemble(
                     (f"  ⚙ {SPINNER[self._spin]} ", render.C_TOOLMARK),
@@ -1779,17 +1715,13 @@ class HarnessApp(App):
         if not self._caps_ready.is_set():
             self.notify("upstream still connecting — task starts when it's ready")
         status = self._active_status()
-        is_continue = (
-            bool(self.active) and not self._blank and status in ("completed", "failed")
-        )
+        is_continue = bool(self.active) and not self._blank and status in ("completed", "failed")
         # plan mode: mark the turn so its result is presented as an approvable plan;
         # wrap a *fresh* task with the plan instruction (a continue/refine is left raw).
         send = text
         if self._preset.name == "plan":
             self._expect_plan = True
-            self._plan_pending = (
-                False  # a refined plan is coming; supersede the old one
-            )
+            self._plan_pending = False  # a refined plan is coming; supersede the old one
             if not is_continue:
                 send = _PLAN_INSTRUCTION + text
         if self.server is not None:  # thin client: the server runs the agent
@@ -1842,9 +1774,7 @@ class HarnessApp(App):
                     self._active_worker.cancel()
                 except Exception:
                     pass
-            self.event_log.append(
-                self.active, RUN_FAILED, {"error": "interrupted by user"}
-            )
+            self.event_log.append(self.active, RUN_FAILED, {"error": "interrupted by user"})
         self._streaming = False
         self._live_content = self._live_reasoning = self._live_ghost = ""
         self._running_tool = None
@@ -1880,11 +1810,7 @@ class HarnessApp(App):
                     )
                 )
             elif ev.type == MODEL_CALL:
-                msg = (
-                    (ev.payload.get("response") or {})
-                    .get("choices", [{}])[0]
-                    .get("message", {})
-                )
+                msg = (ev.payload.get("response") or {}).get("choices", [{}])[0].get("message", {})
                 c = (msg.get("content") or "").strip()
                 if c:
                     pts.append((ev.seq, f"answer: {c[:46]}", len(c)))
@@ -1908,9 +1834,7 @@ class HarnessApp(App):
                 self.query_one(RichLog).clear()
                 self._render_pending()
                 self._stats_dirty = True
-                self.notify(
-                    "snipped — collapsed in future context (lossless)", timeout=5
-                )
+                self.notify("snipped — collapsed in future context (lossless)", timeout=5)
 
         self.push_screen(SnipScreen(points), done)
 
@@ -1952,9 +1876,7 @@ class HarnessApp(App):
         )
 
     def _active_status(self) -> str | None:
-        return next(
-            (s for r, s, _ in self._runs_state or [] if r == self.active), None
-        )
+        return next((s for r, s, _ in self._runs_state or [] if r == self.active), None)
 
     # --- plan flow · external editor · code artifacts --------------------
 
@@ -1967,11 +1889,7 @@ class HarnessApp(App):
                 return (ev.payload.get("answer") or "").strip()
         for ev in reversed(events):
             if ev.type == MODEL_CALL:
-                msg = (
-                    (ev.payload.get("response") or {})
-                    .get("choices", [{}])[0]
-                    .get("message", {})
-                )
+                msg = (ev.payload.get("response") or {}).get("choices", [{}])[0].get("message", {})
                 return (msg.get("content") or "").strip()
         return ""
 
@@ -2056,9 +1974,7 @@ class HarnessApp(App):
         import tempfile
         from ..events.export import transcript_markdown
 
-        fd, path = tempfile.mkstemp(
-            prefix=f"harness-convo-{self.active[:8]}-", suffix=".md"
-        )
+        fd, path = tempfile.mkstemp(prefix=f"harness-convo-{self.active[:8]}-", suffix=".md")
         with os.fdopen(fd, "w") as f:
             f.write(transcript_markdown(self.event_log, self.active))
         return path
@@ -2190,8 +2106,7 @@ class HarnessApp(App):
         runner = self._RUNNERS.get(lang)
         if runner is None:
             self.notify(
-                f"/run doesn't know how to execute '{lang or 'plain'}' "
-                f"(try python/bash/js)",
+                f"/run doesn't know how to execute '{lang or 'plain'}' " f"(try python/bash/js)",
                 severity="warning",
             )
             return
@@ -2211,9 +2126,7 @@ class HarnessApp(App):
                 proc.kill()
                 out_b, rc = b"(timed out after 30s)", 1
         except FileNotFoundError:
-            self.notify(
-                f"interpreter '{runner[0]}' not found on PATH", severity="error"
-            )
+            self.notify(f"interpreter '{runner[0]}' not found on PATH", severity="error")
             return
         finally:
             try:
@@ -2240,17 +2153,11 @@ class HarnessApp(App):
         import webbrowser
 
         html = next(
-            (
-                c
-                for lang, c in reversed(self._last_code_blocks())
-                if lang in ("html", "htm")
-            ),
+            (c for lang, c in reversed(self._last_code_blocks()) if lang in ("html", "htm")),
             None,
         )
         if html is None:  # fall back to the most recent write_file of an .html path
-            for ev in reversed(
-                self.event_log.events(self.active) if self.active else []
-            ):
+            for ev in reversed(self.event_log.events(self.active) if self.active else []):
                 if ev.type == TOOL_CALL and ev.payload.get("name") == "write_file":
                     try:
                         args = json.loads(ev.payload.get("arguments") or "{}")
@@ -2289,16 +2196,61 @@ class HarnessApp(App):
     # Built-in slash names (incl. aliases) that `_handle_slash` dispatches before
     # file-authored commands. A command file whose stem collides with one of these
     # would be advertised in the menu but never run, so we drop it at load time.
-    _BUILTIN_SLASH = frozenset({
-        "new", "clear", "help", "?", "agent", "mode", "sessions", "rewind", "undo",
-        "stop", "interrupt", "snip", "delete", "usage", "context", "ctx", "inspect",
-        "lens", "memory",
-        "mem", "review", "security-review", "sec-review", "secreview", "agents",
-        "tasks", "mcp", "vim", "codemode", "code-mode", "theme", "cost", "export",
-        "model", "fast", "effort", "replay", "plan", "fork", "plan-fork", "connect",
-        "provider", "think", "thinking", "editor", "edit", "approve", "build-it",
-        "run", "preview", "btw",
-    })
+    _BUILTIN_SLASH = frozenset(
+        {
+            "new",
+            "clear",
+            "help",
+            "?",
+            "agent",
+            "mode",
+            "sessions",
+            "rewind",
+            "undo",
+            "stop",
+            "interrupt",
+            "snip",
+            "delete",
+            "usage",
+            "context",
+            "ctx",
+            "inspect",
+            "lens",
+            "memory",
+            "mem",
+            "review",
+            "security-review",
+            "sec-review",
+            "secreview",
+            "agents",
+            "tasks",
+            "mcp",
+            "vim",
+            "codemode",
+            "code-mode",
+            "theme",
+            "cost",
+            "export",
+            "model",
+            "fast",
+            "effort",
+            "replay",
+            "plan",
+            "fork",
+            "plan-fork",
+            "connect",
+            "provider",
+            "think",
+            "thinking",
+            "editor",
+            "edit",
+            "approve",
+            "build-it",
+            "run",
+            "preview",
+            "btw",
+        }
+    )
 
     def _command_registry(self) -> dict:
         if self._commands is None:
@@ -2394,13 +2346,9 @@ class HarnessApp(App):
     def _slash_catalog(self) -> list[tuple[str, str]]:
         cmds = list(self._SLASH_HELP.items())
         reg = self._command_registry()
+        cmds += [(n, (reg[n].description or "file-authored command")) for n in sorted(reg)]
         cmds += [
-            (n, (reg[n].description or "file-authored command"))
-            for n in sorted(reg)
-        ]
-        cmds += [
-            (n, "grammar skill — guaranteed-valid output")
-            for n in sorted(self._skill_names())
+            (n, "grammar skill — guaranteed-valid output") for n in sorted(self._skill_names())
         ]
         return cmds
 
@@ -2588,9 +2536,7 @@ class HarnessApp(App):
         """/codemode [on|off] — toggle code-mode (model writes Python calling tools
         in one round-trip) vs classic per-tool calling. Default on."""
         arg = (arg or "").strip().lower()
-        self._code_mode = (
-            (arg != "off") if arg in ("on", "off") else (not self._code_mode)
-        )
+        self._code_mode = (arg != "off") if arg in ("on", "off") else (not self._code_mode)
         where = (
             "microVM-isolated"
             if getattr(self._sandbox, "kind", "host") == "microvm"
@@ -2715,9 +2661,7 @@ class HarnessApp(App):
     def _write_help(self) -> None:
         names = sorted(self._skill_names())
         body = Text()
-        body.append(
-            "type a message and press Enter to talk to the model.\n\n", render.C_DIM
-        )
+        body.append("type a message and press Enter to talk to the model.\n\n", render.C_DIM)
         body.append("keys\n", "bold")
         for k, d in [
             ("Esc", "stop the current turn (then /rewind or just re-ask)"),
@@ -2812,8 +2756,7 @@ class HarnessApp(App):
         if pane.has_class("visible"):
             self.query_one("#runs", DataTable).focus()
             self.notify(
-                "conversations:  ↵ open  ·  Del delete  ·  / filter  ·  "
-                "r rename  ·  ^t close",
+                "conversations:  ↵ open  ·  Del delete  ·  / filter  ·  " "r rename  ·  ^t close",
                 timeout=6,
             )
         else:
@@ -2846,7 +2789,8 @@ class HarnessApp(App):
             self.event_log.rename_run(rid, title)
             self._runs_state = None
             self.notify(
-                f"renamed {rid[:8]} → {title}" if title.strip()
+                f"renamed {rid[:8]} → {title}"
+                if title.strip()
                 else f"cleared the name of {rid[:8]}"
             )
             self.query_one("#runs", DataTable).focus()
@@ -2890,6 +2834,7 @@ class HarnessApp(App):
         import json as _json
         import os
         from pathlib import Path
+
         url = os.environ.get("LO_LENS_URL")
         if url:
             return url
@@ -2920,14 +2865,16 @@ class HarnessApp(App):
             task = getattr(meta, "task", None) if meta is not None else None
 
             from ..events.log import MODEL_CALL, RUN_COMPLETED
+
             answer = None
             for e in reversed(self.event_log.events(run_id)):
                 if e.type == RUN_COMPLETED and e.payload.get("answer"):
                     answer = e.payload["answer"]
                     break
                 if e.type == MODEL_CALL:
-                    msg = ((e.payload.get("response") or {}).get("choices")
-                           or [{}])[0].get("message") or {}
+                    msg = ((e.payload.get("response") or {}).get("choices") or [{}])[0].get(
+                        "message"
+                    ) or {}
                     if msg.get("content"):
                         answer = msg["content"]
                         break
@@ -2949,7 +2896,9 @@ class HarnessApp(App):
                 f"the lens tab needs {' and '.join(missing)} — install the lens "
                 "extra: `uv tool install 'lo-agent[lens]'` (Homebrew ships it "
                 "since 0.2.2_1: `brew upgrade lo-agent`).",
-                severity="warning", timeout=10)
+                severity="warning",
+                timeout=10,
+            )
             return
         from .lens_screen import LensScreen
 
@@ -2958,12 +2907,22 @@ class HarnessApp(App):
             self.notify(
                 "no lens service configured. On the model box: `lo lens up`; "
                 "here: `lo config set lens_url http://<box>:8092`. See `lo lens doctor`.",
-                severity="warning", timeout=10)
+                severity="warning",
+                timeout=10,
+            )
             return
         can_steer = bool(self.caps and getattr(self.caps, "interventions", False))
         text, answer, source = self._lens_seed()
-        self.push_screen(LensScreen(url, prompt=text, completion=answer, source=source,
-                                    can_steer=can_steer, seed_provider=self._lens_seed))
+        self.push_screen(
+            LensScreen(
+                url,
+                prompt=text,
+                completion=answer,
+                source=source,
+                can_steer=can_steer,
+                seed_provider=self._lens_seed,
+            )
+        )
 
     def action_usage(self) -> None:
         """Open the usage & advantages overlay (cost / determinism / confidence)."""
@@ -2993,9 +2952,7 @@ class HarnessApp(App):
             return
         from rich.table import Table as RichTable
 
-        t = RichTable(
-            box=None, pad_edge=False, header_style="bold " + render.C_DIM
-        )
+        t = RichTable(box=None, pad_edge=False, header_style="bold " + render.C_DIM)
         for col in ("call", "seed", "time", "tokens in→out", "logprob", "finish", ""):
             t.add_column(col, no_wrap=True)
         tin_total = tout_total = 0
@@ -3016,14 +2973,20 @@ class HarnessApp(App):
                 f"{(p.get('timing_ms') or 0) / 1000:.1f}s",
                 f"{tin} → {tout}" if (tin or tout) else "—",
                 Text(f"{lp:+.2f}", style=render.confidence_style(lp))
-                if lp is not None else Text("—", style=render.C_DIM),
+                if lp is not None
+                else Text("—", style=render.C_DIM),
                 choice.get("finish_reason") or "?",
                 Text(preview, style=render.C_DIM),
             )
         t.add_section()
         t.add_row(
-            f"{len(events)}", "", "",
-            Text(f"{tin_total} → {tout_total}", style="bold"), "", "", "",
+            f"{len(events)}",
+            "",
+            "",
+            Text(f"{tin_total} → {tout_total}", style="bold"),
+            "",
+            "",
+            "",
         )
         panel = Panel(
             t,
@@ -3120,9 +3083,7 @@ class HarnessApp(App):
         if self._memory is not None and self.active:
             meta = self.event_log.run(self.active)
             if meta:
-                recall = [
-                    (h.kind, h.text) for h in self._memory.recall(meta.task, limit=5)
-                ]
+                recall = [(h.kind, h.text) for h in self._memory.recall(meta.task, limit=5)]
         self.push_screen(
             OverlayScreen(
                 render.memory_panel(sections, recall),
@@ -3147,9 +3108,7 @@ class HarnessApp(App):
         if not self.active:
             self.notify("no active run")
             return
-        spawned = [
-            ev.payload for ev in self.event_log.events(self.active, type=AGENT_SPAWNED)
-        ]
+        spawned = [ev.payload for ev in self.event_log.events(self.active, type=AGENT_SPAWNED)]
         status = {r.run_id: r.status for r in self.event_log.runs()}
         meta = self.event_log.run(self.active)
         body: list = [
@@ -3160,9 +3119,7 @@ class HarnessApp(App):
             )
         ]
         if meta:
-            body.append(
-                Padding(Text(meta.task[:72], style=render.C_ANSWER), (0, 0, 1, 2))
-            )
+            body.append(Padding(Text(meta.task[:72], style=render.C_ANSWER), (0, 0, 1, 2)))
         if not spawned:
             body.append(
                 Text(
@@ -3204,14 +3161,10 @@ class HarnessApp(App):
         """/mcp — show configured MCP servers + UTCP manuals and the loaded tool count."""
         cfg = self.tools_config or {}
         mcp, utcp = cfg.get("mcp", []), cfg.get("utcp", [])
-        deferred = (
-            self._tool_registry.deferrable_names() if self._tool_registry else set()
-        )
+        deferred = self._tool_registry.deferrable_names() if self._tool_registry else set()
         body: list = [Text("MCP servers", style="bold " + render.C_GOLD)]
         if not mcp:
-            body.append(
-                Text("  (none — add via the --tools config)", style=render.C_DIM)
-            )
+            body.append(Text("  (none — add via the --tools config)", style=render.C_DIM))
         for s in mcp:
             loc = s.get("url") or " ".join(s.get("command", [])) or "?"
             tag = "http" if s.get("url") else "stdio"
@@ -3232,9 +3185,7 @@ class HarnessApp(App):
             body.append(Text("  (none)", style=render.C_DIM))
         for m in utcp:
             name = m if isinstance(m, str) else (m.get("namespace") or "inline manual")
-            body.append(
-                Text.assemble(("  • ", render.C_OK), (str(name), render.C_ANSWER))
-            )
+            body.append(Text.assemble(("  • ", render.C_OK), (str(name), render.C_ANSWER)))
         body.append(
             Text(
                 f"\n{len(deferred)} external tool(s) loaded · deferred behind "
@@ -3269,9 +3220,7 @@ class HarnessApp(App):
             diff = subprocess.run(
                 ["git", "diff", spec], capture_output=True, text=True, timeout=15
             ).stdout
-            if (
-                not diff.strip() and not arg
-            ):  # nothing vs HEAD → plain working-tree diff
+            if not diff.strip() and not arg:  # nothing vs HEAD → plain working-tree diff
                 diff = subprocess.run(
                     ["git", "diff"], capture_output=True, text=True, timeout=15
                 ).stdout
@@ -3279,9 +3228,7 @@ class HarnessApp(App):
             self.notify(f"git diff failed: {e}", severity="error")
             return
         if not diff.strip():
-            self.notify(
-                "nothing to review — the working tree is clean (try /review <ref>)"
-            )
+            self.notify("nothing to review — the working tree is clean (try /review <ref>)")
             return
         from ..agent.presets import get_preset
 
@@ -3303,12 +3250,7 @@ class HarnessApp(App):
             self.notify(f"review error: {e}", severity="error")
         # Grammar-enforce the findings into a guaranteed-valid structured list (a
         # local-only edge — needs a Tier-2 server with grammar support).
-        if (
-            result is not None
-            and self.caps
-            and self.caps.grammar
-            and (result.answer or "").strip()
-        ):
+        if result is not None and self.caps and self.caps.grammar and (result.answer or "").strip():
             await self._enforce_findings(kind, result.answer)
         await self._auto_consolidate()
 
@@ -3344,9 +3286,7 @@ class HarnessApp(App):
         breakdown = render.context_breakdown(msgs, tools)
         window = self.caps.context_window if self.caps else None
         self.push_screen(
-            OverlayScreen(
-                render.context_panel(breakdown, window=window), hint="esc to close"
-            )
+            OverlayScreen(render.context_panel(breakdown, window=window), hint="esc to close")
         )
 
     def action_plan_fork(self) -> None:
@@ -3365,9 +3305,7 @@ class HarnessApp(App):
         if not task:
             self.notify("no task to fork", severity="warning")
             return
-        self.notify(
-            "plan-fork: generating candidate plans (free on local prefix-cache)…"
-        )
+        self.notify("plan-fork: generating candidate plans (free on local prefix-cache)…")
         try:
             if self.server is not None:
                 cands = await self._server_plan_fork(task, n=4)
@@ -3410,9 +3348,7 @@ class HarnessApp(App):
 
         def token(kind: str, text: str) -> None:
             if kind == "reasoning":
-                self._live_reasoning += (
-                    text  # shows "✎ thinking…" so it's visibly working
-                )
+                self._live_reasoning += text  # shows "✎ thinking…" so it's visibly working
             else:
                 self._live_content += text
             self._render_live()
@@ -3454,9 +3390,7 @@ class HarnessApp(App):
                     return a
 
                 kw["agent_factory"] = _factory
-            renderable = await ADVANTAGES[name](
-                self.client, self.caps, live=live, arg=arg, **kw
-            )
+            renderable = await ADVANTAGES[name](self.client, self.caps, live=live, arg=arg, **kw)
         except Exception as e:  # noqa: BLE001 — surface any endpoint/runtime error to the user
             self.notify(f"/{name} error: {e}", severity="error")
             return
@@ -3571,9 +3505,7 @@ class HarnessApp(App):
             ):
                 self._expect_plan = False
                 self._present_plan(self.active)
-            if (
-                ev.type == CONTEXT_COMPACTED
-            ):  # auto-compaction fired — say so, re-arm the warning
+            if ev.type == CONTEXT_COMPACTED:  # auto-compaction fired — say so, re-arm the warning
                 p = ev.payload
                 self.notify(
                     f"⛁ context compacted: {render._ktok(p.get('before_tokens', 0))} → "
@@ -3597,23 +3529,27 @@ class HarnessApp(App):
 
     def _on_db_error(self, exc: BaseException) -> None:
         self._db_errors += 1
-        logger.warning("event log read failed (%d in a row)", self._db_errors,
-                       exc_info=exc)
+        logger.warning("event log read failed (%d in a row)", self._db_errors, exc_info=exc)
         if self._db_errors == 1:  # explain once, in full, where it can be read
             self._status_before_db_error = self._status_base
             explain = explain_db_error(exc, self.db_path)
             try:
                 self.query_one(RichLog).write(
-                    Panel(Text(explain, style=render.C_ERR),
-                          title="event log error", title_align="left",
-                          border_style=render.B_ERR, padding=(0, 1))
+                    Panel(
+                        Text(explain, style=render.C_ERR),
+                        title="event log error",
+                        title_align="left",
+                        border_style=render.B_ERR,
+                        padding=(0, 1),
+                    )
                 )
             except Exception:  # noqa: BLE001 — the screen may not be mounted yet
                 pass
             self.notify(explain.splitlines()[0], severity="error", timeout=30)
         elif self._db_errors % 600 == 0:  # ~every minute while it stays broken
-            self.notify("event log still unreadable — see the message above",
-                        severity="error", timeout=10)
+            self.notify(
+                "event log still unreadable — see the message above", severity="error", timeout=10
+            )
         self._status_base = "⚠ event log unreadable — history and new turns can't be saved"
 
     def _poll(self) -> None:
@@ -3630,29 +3566,18 @@ class HarnessApp(App):
             # over the user's title AND the task), but state/status tracking above
             # stays unfiltered so the app never loses sight of the active run.
             f = self._runs_filter
-            visible = [
-                r for r in runs
-                if not f or f in r.label.lower() or f in r.task.lower()
-            ]
+            visible = [r for r in runs if not f or f in r.label.lower() or f in r.task.lower()]
             self._run_ids = [r.run_id for r in visible]
             self._stats_dirty = True
             table = self.query_one(DataTable)
             table.clear()
             for r in visible:
-                table.add_row(
-                    r.run_id[:8], status_text(r.status), r.label[:24], key=r.run_id
-                )
-            if (
-                not self._blank
-                and self._follow
-                and runs
-                and runs[-1].run_id != self.active
-            ):
+                table.add_row(r.run_id[:8], status_text(r.status), r.label[:24], key=r.run_id)
+            if not self._blank and self._follow and runs and runs[-1].run_id != self.active:
                 # Attaching to an already-finished run means the next message
                 # CONTINUES that conversation — say so, or the carried history
                 # reads as the model mysteriously knowing things.
-                resumed_old = self.active is None and runs[-1].status in (
-                    "completed", "failed")
+                resumed_old = self.active is None and runs[-1].status in ("completed", "failed")
                 self._set_active(runs[-1].run_id)
                 if resumed_old:
                     self.notify(

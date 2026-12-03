@@ -29,12 +29,15 @@ async def background_cycle(
     """Returns counts: {episodes, lessons, skills}. Lessons are gated on
     sample-consistency (`min_agreement`), not token-logprob."""
     episodes = await consolidate(log, memory, client, limit=limit)
-    lessons = await reflect(log, memory, client, limit=limit, caps=caps,
-                            min_agreement=min_agreement)
+    lessons = await reflect(
+        log, memory, client, limit=limit, caps=caps, min_agreement=min_agreement
+    )
     skills = await auto_skills(log, client, drafts_dir, memory=memory, limit=limit)
     return {"episodes": episodes, "lessons": lessons, "skills": len(skills)}
 
 
 def summarize_cycle(counts: dict[str, int]) -> str:
-    return (f"overnight apprentice: +{counts['skills']} skills · "
-            f"+{counts['lessons']} lessons · +{counts['episodes']} memories · $0 spent")
+    return (
+        f"overnight apprentice: +{counts['skills']} skills · "
+        f"+{counts['lessons']} lessons · +{counts['episodes']} memories · $0 spent"
+    )

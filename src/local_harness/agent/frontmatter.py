@@ -165,9 +165,7 @@ def _parse_flat_yaml(lines: list[str]) -> dict:
 
 
 def _dedent(lines: list[str]) -> list[str]:
-    indents = [
-        len(ln) - len(ln.lstrip(" \t")) for ln in lines if ln.strip()
-    ]
+    indents = [len(ln) - len(ln.lstrip(" \t")) for ln in lines if ln.strip()]
     if not indents:
         return [ln.strip() for ln in lines]
     cut = min(indents)

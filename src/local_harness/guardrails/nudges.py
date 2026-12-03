@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Nudge:
-    role: str       # "user" | "tool"
+    role: str  # "user" | "tool"
     content: str
-    kind: str       # retry | unknown_tool | bad_args | step | prerequisite
+    kind: str  # retry | unknown_tool | bad_args | step | prerequisite
     tool_call_id: str | None = None  # set for role="tool" injections
 
 

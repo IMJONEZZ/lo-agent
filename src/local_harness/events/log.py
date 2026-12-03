@@ -21,33 +21,47 @@ logger = logging.getLogger("lo.events")
 
 # Event types
 RUN_STARTED = "run_started"
-MODEL_CALL = "model_call"        # payload: {request_body, response, seed, timing_ms, logprob_summary}
-TOOL_CALL = "tool_call"          # payload: {name, arguments, result, error}
+MODEL_CALL = "model_call"  # payload: {request_body, response, seed, timing_ms, logprob_summary}
+TOOL_CALL = "tool_call"  # payload: {name, arguments, result, error}
 POLICY_TRIGGERED = "policy_triggered"  # payload: {call_index, attempt, action, reason}
-GUARDRAIL = "guardrail"          # payload: {call_index, action, kind, rescued, reason, nudge?, rescued_calls?}
+GUARDRAIL = (
+    "guardrail"  # payload: {call_index, action, kind, rescued, reason, nudge?, rescued_calls?}
+)
 RUN_COMPLETED = "run_completed"  # payload: {answer}
-RUN_FAILED = "run_failed"        # payload: {error}
-USER_MESSAGE = "user_message"    # payload: {content, source?} — a message in a run after its task.
-                                 # source "user" (a follow-up) or "goal" (a goal round) opens a turn;
-                                 # "harness" (the final-step note) and "peer" (another agent) arrive
-                                 # mid-turn. Logs from before sources existed have none.
-CONTEXT_COMPACTED = "context_compacted"  # payload: {method, before_tokens, after_tokens, trigger_tokens, summary?}
-MESSAGE_SNIPPED = "message_snipped"  # payload: {seq} — collapse that event's content in future context (lossless)
-AGENT_SPAWNED = "agent_spawned"      # payload: {child_run_id, task} — a worker the lead fanned out (Coordinator)
-RUN_TAG = "run_tag"                  # payload: {tags: {name: value}} — labels on a run, e.g. which test DAG it
-                                     # was and the option it used at each step, so runs can be counted from
-                                     # the log. Later tags override earlier ones with the same name.
+RUN_FAILED = "run_failed"  # payload: {error}
+USER_MESSAGE = "user_message"  # payload: {content, source?} — a message in a run after its task.
+# source "user" (a follow-up) or "goal" (a goal round) opens a turn;
+# "harness" (the final-step note) and "peer" (another agent) arrive
+# mid-turn. Logs from before sources existed have none.
+CONTEXT_COMPACTED = (
+    "context_compacted"  # payload: {method, before_tokens, after_tokens, trigger_tokens, summary?}
+)
+MESSAGE_SNIPPED = (
+    "message_snipped"  # payload: {seq} — collapse that event's content in future context (lossless)
+)
+AGENT_SPAWNED = (
+    "agent_spawned"  # payload: {child_run_id, task} — a worker the lead fanned out (Coordinator)
+)
+RUN_TAG = "run_tag"  # payload: {tags: {name: value}} — labels on a run, e.g. which test DAG it
+# was and the option it used at each step, so runs can be counted from
+# the log. Later tags override earlier ones with the same name.
 JLENS_INTERVENTION = "jlens_intervention"  # payload: {specs, lens_hash, target} — a J-space edit set (Rung 6; replayable)
 # Goal mode (/goal, /guided-goal; agent/goal.py reads these, server/sessions.py writes them).
-GOAL_SET = "goal_set"            # payload: {condition, cap, verify, verify_timeout, judge_model,
-                                 # mode, fields} — a new goal
-GOAL_ROUND = "goal_round"        # payload: {round, source} — goal round n starts; the turn after it is that round
-GOAL_CLAIM = "goal_claim"        # payload: {round, kind, summary} — the model called the goal tool: complete | blocked
-GOAL_JUDGE = "goal_judge"        # payload: {round, mode, seed, request_body, response, timing_ms, answer, reason, parsed}
-                                 # — the judge's model call; replayed like MODEL_CALL, never part of the agent's context
-GOAL_VERIFY = "goal_verify"      # payload: {round, command, exit_code, output} — the goal's verify command ran
-GOAL_STATUS = "goal_status"      # payload: {status, reason, round} — the goal stopped (met, blocked, impossible,
-                                 # capped, stalled, paused), was cleared, or was resumed ("active")
+GOAL_SET = "goal_set"  # payload: {condition, cap, verify, verify_timeout, judge_model,
+# mode, fields} — a new goal
+GOAL_ROUND = (
+    "goal_round"  # payload: {round, source} — goal round n starts; the turn after it is that round
+)
+GOAL_CLAIM = "goal_claim"  # payload: {round, kind, summary} — the model called the goal tool: complete | blocked
+GOAL_JUDGE = "goal_judge"  # payload: {round, mode, seed, request_body, response, timing_ms, answer, reason, parsed}
+# — the judge's model call; replayed like MODEL_CALL, never part of the agent's context
+GOAL_VERIFY = (
+    "goal_verify"  # payload: {round, command, exit_code, output} — the goal's verify command ran
+)
+GOAL_STATUS = (
+    "goal_status"  # payload: {status, reason, round} — the goal stopped (met, blocked, impossible,
+)
+# capped, stalled, paused), was cleared, or was resumed ("active")
 
 
 def _resolve(path: str | Path) -> str:
@@ -147,7 +161,8 @@ class EventLog:
             logger.warning(
                 "WAL unavailable for %s (%s) — falling back to the rollback journal; "
                 "the db is probably on a network or synced volume",
-                self.path, e,
+                self.path,
+                e,
             )
             mode = self._conn.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
             return str(mode)
@@ -182,8 +197,7 @@ class EventLog:
             self._set_status(run_id, "failed")
         self._conn.commit()
         if self._listeners:
-            event = Event(run_id=run_id, seq=seq, type=type, payload=payload,
-                          created_at=created_at)
+            event = Event(run_id=run_id, seq=seq, type=type, payload=payload, created_at=created_at)
             for fn in self._listeners:
                 fn(event)
         return seq
@@ -216,8 +230,7 @@ class EventLog:
         return [
             RunMeta(*row)
             for row in self._conn.execute(
-                "SELECT run_id, task, status, created_at, title FROM runs "
-                "ORDER BY created_at"
+                "SELECT run_id, task, status, created_at, title FROM runs " "ORDER BY created_at"
             )
         ]
 
@@ -247,8 +260,7 @@ class EventLog:
     def delete_events_from(self, run_id: str, from_seq: int) -> None:
         """Drop events at or after a sequence number (used by /undo to remove
         the last turn). A user-initiated edit of conversation history."""
-        self._conn.execute(
-            "DELETE FROM events WHERE run_id = ? AND seq >= ?", (run_id, from_seq))
+        self._conn.execute("DELETE FROM events WHERE run_id = ? AND seq >= ?", (run_id, from_seq))
         self._conn.commit()
 
     def rewind_points(self, run_id: str) -> list[tuple[int, str, str]]:
@@ -275,7 +287,9 @@ class EventLog:
             return None
         meta = self.run(run_id)
         archive_id = uuid.uuid4().hex[:12]
-        self.ensure_run(archive_id, f"[rewound from {run_id[:8]}] {meta.task if meta else ''}"[:120])
+        self.ensure_run(
+            archive_id, f"[rewound from {run_id[:8]}] {meta.task if meta else ''}"[:120]
+        )
         for e in removed:
             self.import_event(archive_id, e.type, e.payload)
         self.delete_events_from(run_id, from_seq)
@@ -300,7 +314,8 @@ class EventLog:
             return
         self._conn.execute(
             "INSERT INTO runs (run_id, task, status, created_at) VALUES (?, ?, 'running', ?)",
-            (run_id, task, time.time()))
+            (run_id, task, time.time()),
+        )
         self._conn.commit()
 
     def import_event(self, run_id: str, type: str, payload: dict[str, Any]) -> int:
@@ -319,24 +334,33 @@ class EventLog:
 # specific first; every explanation names the db path and the log so a bug report
 # arrives with both.
 _DB_HINTS: list[tuple[str, str]] = [
-    ("disk i/o error",
-     "the filesystem holding the event log can't complete reads or writes. Usually one of:\n"
-     "  · the db sits on a network or synced volume (SMB/NFS/sshfs, iCloud/Dropbox) —\n"
-     "    SQLite can't keep its write-ahead log there; put it on a local disk\n"
-     "  · the disk is full (the log needs room for its -wal/-shm siblings)\n"
-     "  · a previous `sudo lo …` left lo.db-wal / lo.db-shm owned by root — delete them\n"
-     "  · the process is out of file descriptors (`ulimit -n`)"),
-    ("unable to open database file",
-     "the path can't be opened — check the directory exists and is writable\n"
-     "  (a URL or a directory here instead of a file path is the usual cause)"),
-    ("file is not a database",
-     "that path isn't a SQLite file — point --db somewhere else"),
-    ("readonly database",
-     "the file is read-only for this user — check its ownership and permissions"),
-    ("database is locked",
-     "another process is holding the db (a `lo serve`, another TUI, a stuck run)"),
-    ("database disk image is malformed",
-     "the db is corrupt — move it aside; history is lost but nothing else breaks"),
+    (
+        "disk i/o error",
+        "the filesystem holding the event log can't complete reads or writes. Usually one of:\n"
+        "  · the db sits on a network or synced volume (SMB/NFS/sshfs, iCloud/Dropbox) —\n"
+        "    SQLite can't keep its write-ahead log there; put it on a local disk\n"
+        "  · the disk is full (the log needs room for its -wal/-shm siblings)\n"
+        "  · a previous `sudo lo …` left lo.db-wal / lo.db-shm owned by root — delete them\n"
+        "  · the process is out of file descriptors (`ulimit -n`)",
+    ),
+    (
+        "unable to open database file",
+        "the path can't be opened — check the directory exists and is writable\n"
+        "  (a URL or a directory here instead of a file path is the usual cause)",
+    ),
+    ("file is not a database", "that path isn't a SQLite file — point --db somewhere else"),
+    (
+        "readonly database",
+        "the file is read-only for this user — check its ownership and permissions",
+    ),
+    (
+        "database is locked",
+        "another process is holding the db (a `lo serve`, another TUI, a stuck run)",
+    ),
+    (
+        "database disk image is malformed",
+        "the db is corrupt — move it aside; history is lost but nothing else breaks",
+    ),
 ]
 
 

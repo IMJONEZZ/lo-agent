@@ -82,8 +82,13 @@ class PtyTui:
         )
         full_env.update(env or {})
         self.proc = subprocess.Popen(
-            cmd, stdin=slave, stdout=slave, stderr=slave, env=full_env,
-            close_fds=True, cwd=cwd,
+            cmd,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            env=full_env,
+            close_fds=True,
+            cwd=cwd,
         )
         os.close(slave)
         self.master = master
@@ -102,8 +107,7 @@ class PtyTui:
             return -1
         if self.record_to is not None:
             self.events.append(
-                [round(time.monotonic() - self._t0, 3), "o",
-                 data.decode("utf-8", "replace")]
+                [round(time.monotonic() - self._t0, 3), "o", data.decode("utf-8", "replace")]
             )
         self.buf.extend(data)
         return len(data)
@@ -177,9 +181,12 @@ class PtyTui:
             pass
         if self.record_to is not None:
             header = {
-                "version": 2, "width": self.cols, "height": self.rows,
+                "version": 2,
+                "width": self.cols,
+                "height": self.rows,
                 "timestamp": int(time.time()),
-                "env": {"TERM": "xterm-256color"}, "title": self.title,
+                "env": {"TERM": "xterm-256color"},
+                "title": self.title,
             }
             with open(self.record_to, "w") as f:
                 f.write(json.dumps(header) + "\n")

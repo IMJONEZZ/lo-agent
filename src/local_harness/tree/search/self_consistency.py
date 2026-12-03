@@ -21,8 +21,9 @@ def _normalize(text: str) -> str:
 
 
 def _answer_of(msg: dict) -> str:
-    return (msg.get("content") or msg.get("reasoning_content")
-            or msg.get("reasoning") or "").strip()
+    return (
+        msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or ""
+    ).strip()
 
 
 async def collect_samples(

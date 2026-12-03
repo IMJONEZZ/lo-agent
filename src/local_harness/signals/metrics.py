@@ -32,7 +32,7 @@ class StepSignals:
     n_tokens: int
     mean_logprob: float
     min_logprob: float
-    mean_entropy: float      # estimated from top-k logprobs + tail mass
+    mean_entropy: float  # estimated from top-k logprobs + tail mass
     mean_top2_margin: float  # avg logprob gap between best and runner-up
     # True when the values come from post-sampling probabilities (llama.cpp
     # `post_sampling_probs`) — i.e. confidence over the truncated distribution

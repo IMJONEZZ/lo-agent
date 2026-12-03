@@ -86,8 +86,15 @@ class Skill:
 def _check_schema(instance: Any, schema: dict[str, Any]) -> bool:
     """Minimal JSON-schema check: type, required, properties, items, enum."""
     t = schema.get("type")
-    types = {"object": dict, "array": list, "string": str, "number": (int, float),
-             "integer": int, "boolean": bool, "null": type(None)}
+    types = {
+        "object": dict,
+        "array": list,
+        "string": str,
+        "number": (int, float),
+        "integer": int,
+        "boolean": bool,
+        "null": type(None),
+    }
     if t and not isinstance(instance, types[t]):
         return False
     if t == "object":

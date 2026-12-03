@@ -36,7 +36,10 @@ from typing import Awaitable, Callable
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import (
-    HTMLResponse, JSONResponse, Response, StreamingResponse,
+    HTMLResponse,
+    JSONResponse,
+    Response,
+    StreamingResponse,
 )
 from starlette.routing import Route
 
@@ -58,7 +61,8 @@ def _goal_options(body: dict) -> dict:
 
 
 def create_server_app(
-    manager: SessionManager, *,
+    manager: SessionManager,
+    *,
     health: dict | Callable[[], dict] | None = None,
     on_startup: Callable[[], Awaitable[None]] | None = None,
     connect: Callable[..., Awaitable[dict]] | None = None,
@@ -71,25 +75,42 @@ def create_server_app(
                 return JSONResponse({"error": "goal must be an object"}, status_code=400)
             try:
                 run_id = manager.start_goal(
-                    goal.get("condition"), preset=body.get("preset"),
-                    code_mode=body.get("code_mode"), **_goal_options(goal))
+                    goal.get("condition"),
+                    preset=body.get("preset"),
+                    code_mode=body.get("code_mode"),
+                    **_goal_options(goal),
+                )
             except ValueError as e:
                 return JSONResponse({"error": str(e)}, status_code=400)
-            return JSONResponse({"run_id": run_id, "goal": manager.goal_summary(run_id),
-                                 "seq": manager.last_seq(run_id)})
+            return JSONResponse(
+                {
+                    "run_id": run_id,
+                    "goal": manager.goal_summary(run_id),
+                    "seq": manager.last_seq(run_id),
+                }
+            )
         task = body.get("task", "")
         if not task:
             return JSONResponse({"error": "missing task"}, status_code=400)
-        return JSONResponse({"run_id": manager.start(
-            task, preset=body.get("preset"), code_mode=body.get("code_mode"))})
+        return JSONResponse(
+            {
+                "run_id": manager.start(
+                    task, preset=body.get("preset"), code_mode=body.get("code_mode")
+                )
+            }
+        )
 
     async def send_message(request: Request):
         run_id = request.path_params["run_id"]
         body = await request.json()
         queued = manager.goal_running(run_id)  # if so, it waits for the goal's next round
         try:
-            manager.send(run_id, body.get("content", ""), preset=body.get("preset"),
-                         code_mode=body.get("code_mode"))
+            manager.send(
+                run_id,
+                body.get("content", ""),
+                preset=body.get("preset"),
+                code_mode=body.get("code_mode"),
+            )
         except KeyError:
             return JSONResponse({"error": "unknown run"}, status_code=404)
         return JSONResponse({"run_id": run_id, "queued": queued})
@@ -123,17 +144,20 @@ def create_server_app(
             return JSONResponse({"error": "the body must be an object"}, status_code=400)
         try:
             summary = await manager.goal(
-                run_id, body.get("action") or "set", condition=body.get("condition"),
-                preset=body.get("preset"), code_mode=body.get("code_mode"),
-                **_goal_options(body))
+                run_id,
+                body.get("action") or "set",
+                condition=body.get("condition"),
+                preset=body.get("preset"),
+                code_mode=body.get("code_mode"),
+                **_goal_options(body),
+            )
         except KeyError:
             return JSONResponse({"error": "unknown run"}, status_code=404)
         except GoalConflict as e:
             return JSONResponse({"error": str(e)}, status_code=409)
         except ValueError as e:
             return JSONResponse({"error": str(e)}, status_code=400)
-        return JSONResponse({"run_id": run_id, "goal": summary,
-                             "seq": manager.last_seq(run_id)})
+        return JSONResponse({"run_id": run_id, "goal": summary, "seq": manager.last_seq(run_id)})
 
     async def events(request: Request):
         run_id = request.path_params["run_id"]
@@ -144,8 +168,9 @@ def create_server_app(
 
         async def gen():
             async for ev in manager.stream(run_id, replay=replay, stop_on=stop_on):
-                yield _sse(ev.type, {"seq": ev.seq, "payload": ev.payload,
-                                     "created_at": ev.created_at})
+                yield _sse(
+                    ev.type, {"seq": ev.seq, "payload": ev.payload, "created_at": ev.created_at}
+                )
 
         return StreamingResponse(gen(), media_type="text/event-stream")
 

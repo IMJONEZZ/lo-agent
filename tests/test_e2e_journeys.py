@@ -9,9 +9,7 @@ the full screen text embedded.
 
 from __future__ import annotations
 
-import asyncio
 import json
-from pathlib import Path
 
 import pytest
 
@@ -186,8 +184,7 @@ async def test_codemode_crash_loop_breaker(sim_env):
     run = log.runs()[-1]
     assert run.status == "failed"
     n_attempts = sum(
-        1 for e in log.events(run.run_id, type=TOOL_CALL)
-        if e.payload.get("name") == "run_code"
+        1 for e in log.events(run.run_id, type=TOOL_CALL) if e.payload.get("name") == "run_code"
     )
     assert n_attempts <= 6  # the nudge cap (5) + the block that trips it
 

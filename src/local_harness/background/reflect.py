@@ -40,14 +40,22 @@ async def reflect(
         failures = log.events(run.run_id, type=RUN_FAILED)
         error = failures[-1].payload.get("error", "unknown") if failures else "unknown"
         n_calls = len(log.events(run.run_id, type=MODEL_CALL))
-        messages = [Message(role="user", content=(
-            "An agent run failed. State one concrete lesson for next time, one sentence.\n"
-            f"Task: {run.task}\nError: {error}\nModel calls before failure: {n_calls}"
-        ))]
+        messages = [
+            Message(
+                role="user",
+                content=(
+                    "An agent run failed. State one concrete lesson for next time, one sentence.\n"
+                    f"Task: {run.task}\nError: {error}\nModel calls before failure: {n_calls}"
+                ),
+            )
+        ]
         lesson, agreement = await self_consistency(
-            client, caps, messages, n=consistency_n,
-            sampling=SamplingParams(temperature=0.5, max_tokens=max_tokens,
-                                    extra=dict(NO_THINK)))
+            client,
+            caps,
+            messages,
+            n=consistency_n,
+            sampling=SamplingParams(temperature=0.5, max_tokens=max_tokens, extra=dict(NO_THINK)),
+        )
         if not lesson or agreement < min_agreement:
             continue  # the model didn't agree with itself — don't trust it as durable
         memory.store("lesson", lesson, run_id=run.run_id, agreement=agreement)

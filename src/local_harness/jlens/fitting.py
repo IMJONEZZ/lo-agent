@@ -67,7 +67,12 @@ def _log_fit_footprint(n_layers: int, d: int, max_seq_len: int, gram_dtype) -> N
     logger.info(
         "fit footprint: %d layers x d=%d -> Gram %.1f GiB (%s), lens file ~%.1f GiB (fp16), "
         "per-prompt capture ~%.0f MiB",
-        n_layers, d, gram / 2**30, np.dtype(gram_dtype).name, lens / 2**30, capture / 2**20,
+        n_layers,
+        d,
+        gram / 2**30,
+        np.dtype(gram_dtype).name,
+        lens / 2**30,
+        capture / 2**20,
     )
     avail = _available_ram_bytes()
     if avail is not None and gram > 0.6 * avail:
@@ -75,7 +80,8 @@ def _log_fit_footprint(n_layers: int, d: int, max_seq_len: int, gram_dtype) -> N
             "estimated Gram memory %.1f GiB is a large fraction of available RAM %.1f GiB. "
             "Fit a BAND of layers with --layers a,b,c,... in several passes and combine with "
             "JacobianLensGGUF.merge, and/or pass gram_dtype=float32 to halve it.",
-            gram / 2**30, avail / 2**30,
+            gram / 2**30,
+            avail / 2**30,
         )
 
 
@@ -152,7 +158,11 @@ def fit_regression(
         if progress:
             logger.info(
                 "prompt %d/%d  n_pos=%d  total=%d  %.1fs",
-                i + 1, len(prompts), Y.shape[0], n_samples, time.time() - t0,
+                i + 1,
+                len(prompts),
+                Y.shape[0],
+                n_samples,
+                time.time() - t0,
             )
 
     if n_samples == 0:

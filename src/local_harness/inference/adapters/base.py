@@ -16,18 +16,20 @@ from typing import Any
 class Fingerprint:
     """Cheap, read-only observations about an endpoint."""
 
-    owned_by: str | None = None          # from /v1/models data[0].owned_by
-    has_props: bool = False              # llama.cpp GET /props
-    has_slots: bool = False              # llama.cpp GET /slots (requires --slots)
+    owned_by: str | None = None  # from /v1/models data[0].owned_by
+    has_props: bool = False  # llama.cpp GET /props
+    has_slots: bool = False  # llama.cpp GET /slots (requires --slots)
     props: dict[str, Any] = field(default_factory=dict)
-    model_card: dict[str, Any] = field(default_factory=dict)  # /v1/models data[0] (vLLM exposes max_model_len here)
+    model_card: dict[str, Any] = field(
+        default_factory=dict
+    )  # /v1/models data[0] (vLLM exposes max_model_len here)
     headers: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
 class StaticCaps:
     server: str = "generic"
-    grammar: str | None = None           # "gbnf" | "guided" | None
+    grammar: str | None = None  # "gbnf" | "guided" | None
     logit_bias: bool = False
     sampler_zoo: set[str] = field(default_factory=set)
     cfg_scale: bool = False

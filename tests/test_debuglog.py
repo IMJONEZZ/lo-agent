@@ -34,8 +34,8 @@ def test_setup_records_the_environment_a_bug_report_never_includes(isolated_logg
 
     logging.getLogger("lo.events").warning("WAL unavailable for /Volumes/box/lo.db")
     text = debuglog.tail()
-    assert "lo " in text and "tui" in text          # version + which command ran
-    assert "sqlite" in text and "python" in text    # the builds involved
+    assert "lo " in text and "tui" in text  # version + which command ran
+    assert "sqlite" in text and "python" in text  # the builds involved
     assert "WAL unavailable for /Volumes/box/lo.db" in text
 
 
@@ -54,6 +54,7 @@ def test_logging_can_be_turned_off(isolated_logging, monkeypatch):
 
 def test_an_unwritable_log_dir_never_breaks_the_command(isolated_logging, monkeypatch):
     monkeypatch.setenv("LO_LOG_DIR", str(isolated_logging / "nope" / "logs"))
-    monkeypatch.setattr(debuglog.Path, "mkdir",
-                        lambda *a, **k: (_ for _ in ()).throw(PermissionError()))
+    monkeypatch.setattr(
+        debuglog.Path, "mkdir", lambda *a, **k: (_ for _ in ()).throw(PermissionError())
+    )
     assert debuglog.setup("run") is None  # degraded silently, no traceback

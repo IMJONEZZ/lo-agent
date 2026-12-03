@@ -49,9 +49,12 @@ def _pick_cxx() -> str | None:
     """A working C++ compiler. Order matches the spike: system g++, then a
     conda-forge/pixi cxx-compiler (self-contained sysroot, dodges glibc header
     clashes), then clang++."""
-    for c in ("g++", "c++",
-              str(Path.home() / ".pixi" / "envs" / "cxx-compiler" / "bin" / "g++"),
-              "clang++"):
+    for c in (
+        "g++",
+        "c++",
+        str(Path.home() / ".pixi" / "envs" / "cxx-compiler" / "bin" / "g++"),
+        "clang++",
+    ):
         if shutil.which(c) or Path(c).is_file():
             return c
     return None
@@ -67,12 +70,18 @@ def build_sidecar(*, llama_dir: str | None = None, jobs: int | None = None) -> s
     repo = LO_JLENS_HOME / "jlens-gguf"
     if not repo.exists():
         logger.info("cloning jlens-gguf into %s", repo)
-        subprocess.run(["git", "clone", "--recursive", "--depth", "1", JLENS_REPO, str(repo)],
-                       check=True)
+        subprocess.run(
+            ["git", "clone", "--recursive", "--depth", "1", JLENS_REPO, str(repo)], check=True
+        )
         if JLENS_PIN:
-            subprocess.run(["git", "-C", str(repo), "fetch", "--depth", "1", "origin", JLENS_PIN], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "fetch", "--depth", "1", "origin", JLENS_PIN], check=True
+            )
             subprocess.run(["git", "-C", str(repo), "checkout", JLENS_PIN], check=True)
-            subprocess.run(["git", "-C", str(repo), "submodule", "update", "--init", "--depth", "1"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "submodule", "update", "--init", "--depth", "1"],
+                check=True,
+            )
 
     cxx = _pick_cxx()
     if cxx is None:
@@ -81,7 +90,8 @@ def build_sidecar(*, llama_dir: str | None = None, jobs: int | None = None) -> s
             "  Fedora/RHEL:  sudo dnf install gcc-c++\n"
             "  Debian:       sudo apt install g++\n"
             "  macOS:        xcode-select --install\n"
-            "  no-sudo:      pixi global install cxx-compiler")
+            "  no-sudo:      pixi global install cxx-compiler"
+        )
     env = dict(os.environ, CXX=cxx, CC=cxx.replace("g++", "gcc").replace("clang++", "clang"))
     if llama_dir:
         env["LLAMA_DIR"] = llama_dir
@@ -90,8 +100,7 @@ def build_sidecar(*, llama_dir: str | None = None, jobs: int | None = None) -> s
 
     build = repo / "native" / "build.sh"
     logger.info("building jlens-server (CXX=%s) — first build takes a few minutes", cxx)
-    r = subprocess.run(["bash", str(build)], env=env, cwd=str(repo),
-                       capture_output=True, text=True)
+    r = subprocess.run(["bash", str(build)], env=env, cwd=str(repo), capture_output=True, text=True)
     binp = repo / "native" / "jlens-server"
     if binp.is_file() and os.access(binp, os.X_OK):
         return str(binp)
@@ -101,18 +110,45 @@ def build_sidecar(*, llama_dir: str | None = None, jobs: int | None = None) -> s
     lib = repo / "llama.cpp" / "build" / "bin"
     httplib_o = repo / "native" / "httplib.o"
     if not httplib_o.exists():
-        subprocess.run([cxx, "-O2", "-std=c++17", "-pthread",
-                        "-I", str(repo / "native" / "vendor" / "cpp-httplib"),
-                        "-c", str(repo / "native" / "vendor" / "cpp-httplib" / "httplib.cpp"),
-                        "-o", str(httplib_o)], check=True)
+        subprocess.run(
+            [
+                cxx,
+                "-O2",
+                "-std=c++17",
+                "-pthread",
+                "-I",
+                str(repo / "native" / "vendor" / "cpp-httplib"),
+                "-c",
+                str(repo / "native" / "vendor" / "cpp-httplib" / "httplib.cpp"),
+                "-o",
+                str(httplib_o),
+            ],
+            check=True,
+        )
     extra = ["-lggml-cpu"] + (["-lgomp"] if os.uname().sysname == "Linux" else [])
-    link = [cxx, "-O2", "-std=c++17", "-pthread",
-            "-I", str(repo / "llama.cpp" / "include"),
-            "-I", str(repo / "llama.cpp" / "ggml" / "include"),
-            "-I", str(repo / "native" / "vendor"),
-            "-o", str(binp), str(repo / "native" / "jlens_server.cpp"), str(httplib_o),
-            "-L", str(lib), "-lllama", "-lggml", *extra, "-lggml-base",
-            f"-Wl,-rpath,{lib}"]
+    link = [
+        cxx,
+        "-O2",
+        "-std=c++17",
+        "-pthread",
+        "-I",
+        str(repo / "llama.cpp" / "include"),
+        "-I",
+        str(repo / "llama.cpp" / "ggml" / "include"),
+        "-I",
+        str(repo / "native" / "vendor"),
+        "-o",
+        str(binp),
+        str(repo / "native" / "jlens_server.cpp"),
+        str(httplib_o),
+        "-L",
+        str(lib),
+        "-lllama",
+        "-lggml",
+        *extra,
+        "-lggml-base",
+        f"-Wl,-rpath,{lib}",
+    ]
     res = subprocess.run(link, capture_output=True, text=True)
     if not binp.is_file():
         raise RuntimeError(f"jlens-server build failed:\n{r.stderr[-1500:]}\n{res.stderr[-1500:]}")
@@ -162,8 +198,9 @@ def _is_zombie(pid: int) -> bool:
         pass
     if shutil.which("ps"):  # macOS / no procfs
         try:
-            out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
-                                 capture_output=True, text=True, timeout=2).stdout.strip()
+            out = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=2
+            ).stdout.strip()
             return out.startswith("Z")
         except (OSError, subprocess.SubprocessError):
             pass
@@ -203,8 +240,12 @@ def pid_on_port(port: int) -> int | None:
             pass
     if shutil.which("lsof"):
         try:
-            out = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-                                 capture_output=True, text=True, timeout=5).stdout
+            out = subprocess.run(
+                ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            ).stdout
             if out.strip():
                 return int(out.split()[0])
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -270,9 +311,17 @@ def stop_sidecar(proc: subprocess.Popen, *, timeout: float = 10.0) -> bool:
 # ---------------------------------------------------------------- spawn --
 
 
-def spawn_sidecar(bin_path: str, model: str, *, port: int, ctx_size: int = 4096,
-                  chunk: int = 256, n_gpu_layers: int = 0, threads: int = 0,
-                  wait_s: float = 600.0) -> subprocess.Popen:
+def spawn_sidecar(
+    bin_path: str,
+    model: str,
+    *,
+    port: int,
+    ctx_size: int = 4096,
+    chunk: int = 256,
+    n_gpu_layers: int = 0,
+    threads: int = 0,
+    wait_s: float = 600.0,
+) -> subprocess.Popen:
     """Start jlens-server and wait for /health. Registers atexit terminate."""
     cmd = [bin_path, "-m", model, "--port", str(port), "-c", str(ctx_size), "--chunk", str(chunk)]
     if n_gpu_layers:
@@ -317,10 +366,14 @@ def check_l_out_ok(props: dict, weights) -> tuple[bool, str]:
         return True, "sidecar self-check passed"
     sidecar_n = int(props.get("n_layer", 0))
     if sidecar_n == weights.n_readable_layers:
-        return True, (f"sidecar reported l_out_ok=false but its {sidecar_n} base layers "
-                      f"match the readable-layer count (MTP={weights.n_nextn}); capture works")
-    return False, (f"architecture may not expose l_out (sidecar n_layer={sidecar_n}, "
-                   f"readable={weights.n_readable_layers})")
+        return True, (
+            f"sidecar reported l_out_ok=false but its {sidecar_n} base layers "
+            f"match the readable-layer count (MTP={weights.n_nextn}); capture works"
+        )
+    return False, (
+        f"architecture may not expose l_out (sidecar n_layer={sidecar_n}, "
+        f"readable={weights.n_readable_layers})"
+    )
 
 
 # ------------------------------------------------------- GGUF resolution --
@@ -333,8 +386,9 @@ def model_from_llama_server(url: str) -> str | None:
             data = httpx.get(url.rstrip("/") + path, timeout=5).json()
         except Exception:
             continue
-        mp = data.get("model_path") or (
-            data.get("default_generation_settings", {}) or {}).get("model", {}).get("path")
+        mp = data.get("model_path") or (data.get("default_generation_settings", {}) or {}).get(
+            "model", {}
+        ).get("path")
         if mp and mp != "none" and os.path.exists(mp):
             return mp
     return None
@@ -346,8 +400,11 @@ def _scan(dirs, needle: str) -> str | None:
         p = Path(d).expanduser()
         if not p.is_dir():
             continue
-        cands = sorted(g for g in p.rglob("*.gguf")
-                       if needle in g.name.lower() and "mmproj" not in g.name.lower())
+        cands = sorted(
+            g
+            for g in p.rglob("*.gguf")
+            if needle in g.name.lower() and "mmproj" not in g.name.lower()
+        )
         # multi-shard: take the first shard
         firsts = [c for c in cands if "00001-of-" in c.name] or cands
         if firsts:
@@ -355,8 +412,9 @@ def _scan(dirs, needle: str) -> str | None:
     return None
 
 
-def resolve_model_gguf(*, model: str | None = None, llama_server: str | None = None,
-                       model_name: str | None = None) -> str | None:
+def resolve_model_gguf(
+    *, model: str | None = None, llama_server: str | None = None, model_name: str | None = None
+) -> str | None:
     """Best-effort GGUF path from an explicit path, a running server, or a
     provider's on-disk layout (LM Studio / Ollama)."""
     if model and os.path.exists(model):
@@ -385,8 +443,7 @@ def same_gguf(a: str, b: str) -> bool:
 _SHIM_SRC = Path(__file__).parent / "native" / "lo_jlens_shim.cpp"
 
 
-def build_shim(*, llama_dir: str, llama_build: str | None = None,
-               out: str | None = None) -> str:
+def build_shim(*, llama_dir: str, llama_build: str | None = None, out: str | None = None) -> str:
     """Compile the LD_PRELOAD steering shim against a llama.cpp checkout.
 
     Links only libllama/libggml-base public API (like the sidecar). Returns the
@@ -400,12 +457,26 @@ def build_shim(*, llama_dir: str, llama_build: str | None = None,
     cxx = _pick_cxx()
     if cxx is None:
         raise RuntimeError("no C++ compiler (see `lo lens up` guidance)")
-    cmd = [cxx, "-O2", "-std=c++17", "-fPIC", "-shared",
-           "-I", str(Path(llama_dir) / "include"),
-           "-I", str(Path(llama_dir) / "ggml" / "include"),
-           "-o", out, str(_SHIM_SRC),
-           "-L", lib, "-lllama", "-lggml-base", "-ldl",
-           f"-Wl,-rpath,{lib}"]
+    cmd = [
+        cxx,
+        "-O2",
+        "-std=c++17",
+        "-fPIC",
+        "-shared",
+        "-I",
+        str(Path(llama_dir) / "include"),
+        "-I",
+        str(Path(llama_dir) / "ggml" / "include"),
+        "-o",
+        out,
+        str(_SHIM_SRC),
+        "-L",
+        lib,
+        "-lllama",
+        "-lggml-base",
+        "-ldl",
+        f"-Wl,-rpath,{lib}",
+    ]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if not Path(out).is_file():
         raise RuntimeError(f"shim build failed:\n{r.stderr[-1500:]}")
@@ -424,8 +495,15 @@ def write_steer_file(edits: list[dict], path: str) -> str:
         f.write(struct.pack("<I", len(edits)))
         for e in edits:
             vec = np.ascontiguousarray(e["vector"], dtype="<f4")
-            f.write(struct.pack("<iiii", int(e["layer"]), int(e.get("pos_start", 0)),
-                                int(e.get("pos_end", -1)), int(vec.size)))
+            f.write(
+                struct.pack(
+                    "<iiii",
+                    int(e["layer"]),
+                    int(e.get("pos_start", 0)),
+                    int(e.get("pos_end", -1)),
+                    int(vec.size),
+                )
+            )
             f.write(vec.tobytes())
     return path
 

@@ -18,9 +18,17 @@ from jlens_support import MockModel  # noqa: E402
 
 def _readout():
     m = MockModel()
-    w = ReadoutWeights(arch="mock", n_layers=m.n_layers, d_model=m.d, n_vocab=m.vocab,
-                       w_unembed=m.w_unembed, norm_weight=m.norm_weight, norm_bias=None,
-                       norm_type="rms", eps=1e-5)
+    w = ReadoutWeights(
+        arch="mock",
+        n_layers=m.n_layers,
+        d_model=m.d,
+        n_vocab=m.vocab,
+        w_unembed=m.w_unembed,
+        norm_weight=m.norm_weight,
+        norm_bias=None,
+        norm_type="rms",
+        eps=1e-5,
+    )
     lens = JacobianLensGGUF.identity(d_model=m.d, layers=list(range(m.n_layers - 1)))
     # give it h_rms so steer_vector has a scale
     lens.h_rms = {l: 10.0 for l in lens.source_layers}
@@ -30,7 +38,7 @@ def _readout():
 def test_abliterate_matrix_removes_direction():
     d, k, r = 16, 8, 2
     rng = np.random.default_rng(0)
-    W = rng.standard_normal((d, k)).astype(np.float32)          # [d_model, k]
+    W = rng.standard_normal((d, k)).astype(np.float32)  # [d_model, k]
     dirs = rng.standard_normal((d, r)).astype(np.float32)
     Wp = exports.abliterate_matrix(W, dirs)
     Q, _ = np.linalg.qr(dirs)

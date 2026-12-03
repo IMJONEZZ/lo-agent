@@ -32,9 +32,7 @@ class BudgetedResult:
 
 async def apply_template(client: OpenAICompatClient, messages: list[Message]) -> str | None:
     """Render messages through the server's chat template (llama.cpp)."""
-    resp = await client.post(
-        "/apply-template", json={"messages": [m.to_dict() for m in messages]}
-    )
+    resp = await client.post("/apply-template", json={"messages": [m.to_dict() for m in messages]})
     if resp.status_code != 200:
         return None
     return resp.json().get("prompt")

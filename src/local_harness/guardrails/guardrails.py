@@ -50,8 +50,9 @@ class Guardrails:
         max_loop: int = 6,
     ):
         self.validator = ResponseValidator(tool_names, rescue_enabled=rescue_enabled)
-        self.steps = StepEnforcer(required_steps, terminal_tools, prerequisites,
-                                  max_premature_attempts)
+        self.steps = StepEnforcer(
+            required_steps, terminal_tools, prerequisites, max_premature_attempts
+        )
         self.errors = ErrorTracker(max_retries, max_tool_errors, max_unavailable)
         self.loops = LoopDetector(max_repeats=max_repeats, hard_cap=max_loop)
 
@@ -61,10 +62,13 @@ class Guardrails:
         if validation.nudge is not None:
             self.errors.record_retry()
             if self.errors.retries_exhausted:
-                return CheckResult("fatal", reason=(
-                    f"retry budget exhausted after {self.errors.consecutive_retries} "
-                    f"consecutive unusable responses (last: {validation.nudge.kind})"
-                ))
+                return CheckResult(
+                    "fatal",
+                    reason=(
+                        f"retry budget exhausted after {self.errors.consecutive_retries} "
+                        f"consecutive unusable responses (last: {validation.nudge.kind})"
+                    ),
+                )
             return CheckResult("nudge", nudge=validation.nudge)
 
         self.errors.reset_retries()
@@ -73,41 +77,54 @@ class Guardrails:
             nudge = self.steps.check_finish()
             if nudge is not None:
                 if self.steps.exhausted:
-                    return CheckResult("fatal", reason=(
-                        f"required steps still pending after "
-                        f"{self.steps.premature_attempts} premature finish attempts: "
-                        f"{self.steps.pending()}"
-                    ))
+                    return CheckResult(
+                        "fatal",
+                        reason=(
+                            f"required steps still pending after "
+                            f"{self.steps.premature_attempts} premature finish attempts: "
+                            f"{self.steps.pending()}"
+                        ),
+                    )
                 return CheckResult("nudge", nudge=nudge)
             return CheckResult("final")
 
         nudge = self.steps.check_tools(validation.tool_calls or [])
         if nudge is not None:
             if nudge.kind == "step" and self.steps.exhausted:
-                return CheckResult("fatal", reason=(
-                    f"terminal tool blocked {self.steps.premature_attempts} times; "
-                    f"pending steps: {self.steps.pending()}"
-                ))
+                return CheckResult(
+                    "fatal",
+                    reason=(
+                        f"terminal tool blocked {self.steps.premature_attempts} times; "
+                        f"pending steps: {self.steps.pending()}"
+                    ),
+                )
             return CheckResult("nudge", nudge=nudge)
 
         loop = self.loops.inspect(validation.tool_calls or [])
         if loop is not None:
             action, tc, n = loop
             if action == "fatal":
-                return CheckResult("fatal", reason=(
-                    f"doom loop: {tc.name} called {n} times with identical arguments"
-                ))
+                return CheckResult(
+                    "fatal",
+                    reason=(f"doom loop: {tc.name} called {n} times with identical arguments"),
+                )
             # role="tool" so the repeated call's channel stays paired (like the
             # prerequisite nudge) — the model reads it as that call's result.
-            return CheckResult("nudge", nudge=Nudge(
-                role="tool", kind="loop", tool_call_id=tc.id,
-                content=doom_loop_nudge(tc.name, n)))
+            return CheckResult(
+                "nudge",
+                nudge=Nudge(
+                    role="tool",
+                    kind="loop",
+                    tool_call_id=tc.id,
+                    content=doom_loop_nudge(tc.name, n),
+                ),
+            )
 
-        return CheckResult("execute", tool_calls=validation.tool_calls,
-                           rescued=validation.rescued)
+        return CheckResult("execute", tool_calls=validation.tool_calls, rescued=validation.rescued)
 
-    def record(self, executed_tools: list[str], had_errors: bool,
-               nudged: bool = False) -> str | None:
+    def record(
+        self, executed_tools: list[str], had_errors: bool, nudged: bool = False
+    ) -> str | None:
         """Record a completed tool batch. Returns a fatal reason if the tool
         error budget is exhausted, else None.
 

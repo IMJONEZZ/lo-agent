@@ -18,14 +18,15 @@ from pathlib import Path
 class Spec:
     """One J-space edit. `token`/`token_b` are display pieces; `token_id`/
     `token_b_id` the ids the service actually uses (resolved via search_tokens)."""
-    type: str                     # 'steer' | 'ablate' | 'swap'
+
+    type: str  # 'steer' | 'ablate' | 'swap'
     token_id: int | None = None
-    token: str | None = None      # display piece (informational)
+    token: str | None = None  # display piece (informational)
     token_b_id: int | None = None  # swap only
     token_b: str | None = None
-    alpha: float = 2.0            # steer only
-    layers: list[int] | None = None   # [lo, hi] inclusive; None = all fitted
-    pos: list[int] | None = None      # [start, end]; None = doctrine default
+    alpha: float = 2.0  # steer only
+    layers: list[int] | None = None  # [lo, hi] inclusive; None = all fitted
+    pos: list[int] | None = None  # [start, end]; None = doctrine default
 
     def to_service(self) -> dict:
         """The dict the lens service /lens/* endpoints expect."""
@@ -54,6 +55,7 @@ class Spec:
 @dataclass
 class ConceptSet:
     """A named, reusable collection of specs."""
+
     name: str
     specs: list[Spec] = field(default_factory=list)
 

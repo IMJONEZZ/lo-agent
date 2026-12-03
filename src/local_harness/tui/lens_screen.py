@@ -53,12 +53,14 @@ class LensClient:
         return await self._post("/lens/ranks", {"ctx_id": ctx_id, "token_ids": token_ids})
 
     async def readout(self, ctx_id, pos, layer, top_n=8):
-        return await self._post("/lens/readout",
-                                {"ctx_id": ctx_id, "pos": pos, "layer": layer, "top_n": top_n})
+        return await self._post(
+            "/lens/readout", {"ctx_id": ctx_id, "pos": pos, "layer": layer, "top_n": top_n}
+        )
 
     async def decompose(self, ctx_id, pos, layer, k=8):
-        return await self._post("/lens/decompose",
-                                {"ctx_id": ctx_id, "pos": pos, "layer": layer, "k": k})
+        return await self._post(
+            "/lens/decompose", {"ctx_id": ctx_id, "pos": pos, "layer": layer, "k": k}
+        )
 
     async def generate(self, **body):
         return await self._post("/lens/generate", body)
@@ -102,10 +104,17 @@ class LensScreen(ModalScreen[None]):
         ("V", "live_push", "Steer chat"),
     ]
 
-    def __init__(self, lens_url: str, *, prompt: str | None = None,
-                 completion: str | None = None,
-                 tokens: list[int] | None = None, can_steer: bool = False,
-                 source: str = "", seed_provider=None):
+    def __init__(
+        self,
+        lens_url: str,
+        *,
+        prompt: str | None = None,
+        completion: str | None = None,
+        tokens: list[int] | None = None,
+        can_steer: bool = False,
+        source: str = "",
+        seed_provider=None,
+    ):
         super().__init__()
         self.client = LensClient(lens_url)
         self._prompt = prompt
@@ -122,12 +131,12 @@ class LensScreen(ModalScreen[None]):
         self._n_predict = 0
         self._show_help = False
         self._live_pushed = False
-        self._timings: dict = {}      # last slice's server-side ms — feeds estimates
-        self._last_prefill = 0        # tokens prefilled last time (prompt + answer)
+        self._timings: dict = {}  # last slice's server-side ms — feeds estimates
+        self._last_prefill = 0  # tokens prefilled last time (prompt + answer)
         self._busy: str | None = None  # base status while a request is in flight
         self._busy_t0 = 0.0
         self._inflight: asyncio.Task | None = None
-        self._lens_desc = ""           # "identity lens (unfitted)" vs a fitted one
+        self._lens_desc = ""  # "identity lens (unfitted)" vs a fitted one
         self.vocab: list[str] = []
         self.slice = None
         self.top_ids = None
@@ -144,13 +153,11 @@ class LensScreen(ModalScreen[None]):
         with Vertical(id="lensbox"):
             with VerticalScroll(id="lensbody"):
                 yield Static(id="lenscontent")
-            yield Input(placeholder="text to analyze — enter to run, esc to cancel",
-                        id="lensinput")
+            yield Input(placeholder="text to analyze — enter to run, esc to cancel", id="lensinput")
             yield Label(self._hint_text(), id="lenshint")
 
     def _hint_text(self) -> str:
-        parts = ["↑↓←→ move", "d decompose", "p pin", "e edit", "r latest turn",
-                 "n generate"]
+        parts = ["↑↓←→ move", "d decompose", "p pin", "e edit", "r latest turn", "n generate"]
         if self.can_steer:
             parts += ["s steer", "a ablate", "V steer chat"]
         return " · ".join(parts) + " · ? help · esc close"
@@ -162,9 +169,11 @@ class LensScreen(ModalScreen[None]):
         try:
             self.vocab = await self.client.vocab()
             lm = (await self.client.props()).get("lens") or {}
-            self._lens_desc = ("identity lens (unfitted)"
-                               if lm.get("method") in (None, "", "identity")
-                               else f"{lm['method']} lens")
+            self._lens_desc = (
+                "identity lens (unfitted)"
+                if lm.get("method") in (None, "", "identity")
+                else f"{lm['method']} lens"
+            )
         except Exception as e:  # noqa: BLE001
             self._status = f"lens error: {e}"
             self._repaint()
@@ -201,7 +210,7 @@ class LensScreen(ModalScreen[None]):
 
     async def _run_slice(self):
         await self._ensure_vocab()
-        base = ("generating…" if self._n_predict else "computing slice…")
+        base = "generating…" if self._n_predict else "computing slice…"
         est = self._estimate_s()
         if est:
             base += f" (~{est:.0f}s expected)"
@@ -255,7 +264,9 @@ class LensScreen(ModalScreen[None]):
         arr = _decode(r["ranks"], shape)
         out = []
         for j, tid in enumerate(self.pins):
-            out.append({"piece": self.vocab[tid], "ranks": [int(arr[-1, li, j]) for li in range(shape[1])]})
+            out.append(
+                {"piece": self.vocab[tid], "ranks": [int(arr[-1, li, j]) for li in range(shape[1])]}
+            )
         return out
 
     def _repaint(self):
@@ -265,11 +276,15 @@ class LensScreen(ModalScreen[None]):
         if self.slice is None:
             if self._status:
                 self.query_one("#lenscontent", Static).update(
-                    LR.loading_state(self._status, self._prompt, self._source))
+                    LR.loading_state(self._status, self._prompt, self._source)
+                )
             else:
                 self.query_one("#lenscontent", Static).update(
-                    LR.empty_state("No turn from the chat to read yet — the lens "
-                                   "will not invent one for you."))
+                    LR.empty_state(
+                        "No turn from the chat to read yet — the lens "
+                        "will not invent one for you."
+                    )
+                )
             return
         pieces = self.slice["pieces"]
         n_gen = int(self.slice.get("n_gen") or 0)
@@ -282,9 +297,14 @@ class LensScreen(ModalScreen[None]):
         # what ACTUALLY followed each position — the transcript itself
         actual = np.asarray(list(tokens[1:]) + [-1], dtype=np.int64)
         grid = LR.lens_grid(
-            pieces=pieces, layers=self._layers, top_ids=self.top_ids,
-            final_ids=self._final_ids(), cursor=self.cursor, vocab=self.vocab,
-            boundary=bounds, actual_ids=actual,
+            pieces=pieces,
+            layers=self._layers,
+            top_ids=self.top_ids,
+            final_ids=self._final_ids(),
+            cursor=self.cursor,
+            vocab=self.vocab,
+            boundary=bounds,
+            actual_ids=actual,
         )
         header = (
             f"{self._source or 'text'}  ·  "
@@ -293,16 +313,24 @@ class LensScreen(ModalScreen[None]):
             + (f" · answer: {n_forced} tok" if n_forced else "")
             + (f" ({n_gen} generated)" if n_gen else "")
             + ("  · steering the chat" if self._live_pushed else "")
-            + (f"  [{self._status}]" if self._status else ""))
+            + (f"  [{self._status}]" if self._status else "")
+        )
         turn = LR.turn_line(self._prompt, n_forced=n_forced, n_gen=n_gen)
         readout = LR.cell_readout_panel(self._readout, self.vocab) if self._readout else None
         pins = LR.pins_panel(self._pins_cache) if getattr(self, "_pins_cache", None) else None
         dec = self._decompose
-        iv = LR.interventions_panel(self._interventions, "steer" if self.can_steer else "inspect",
-                                    self.vocab)
-        content = LR.lens_screen(header=header, grid=grid, readout=readout,
-                                 pins=pins, decompose=dec, interventions=iv,
-                                 turn=turn)
+        iv = LR.interventions_panel(
+            self._interventions, "steer" if self.can_steer else "inspect", self.vocab
+        )
+        content = LR.lens_screen(
+            header=header,
+            grid=grid,
+            readout=readout,
+            pins=pins,
+            decompose=dec,
+            interventions=iv,
+            turn=turn,
+        )
         self.query_one("#lenscontent", Static).update(content)
 
     # --- actions ---
@@ -331,7 +359,8 @@ class LensScreen(ModalScreen[None]):
         try:
             d = await self.client.decompose(self.slice["ctx_id"], pos, self._layers[li])
             self._decompose = LR.decompose_panel(
-                d["items"], d["items"][-1].get("explained") if d["items"] else None)
+                d["items"], d["items"][-1].get("explained") if d["items"] else None
+            )
         except Exception as e:  # noqa: BLE001
             self._decompose = LR.decompose_panel([], None)
             self.notify(f"decompose: {e}", severity="warning")
@@ -350,7 +379,10 @@ class LensScreen(ModalScreen[None]):
         try:
             out = await self.client.generate(
                 tokens=self.slice["tokens"][: self.slice["n_prompt"]],
-                n_predict=24, interventions=self._interventions, compare=True)
+                n_predict=24,
+                interventions=self._interventions,
+                compare=True,
+            )
             base = out.get("baseline", {}).get("text", "")
             steer = out["steered"]["text"]
             msg = f"baseline: {base!r}\nsteered:  {steer!r}" if base else f"gen: {steer!r}"
@@ -368,8 +400,9 @@ class LensScreen(ModalScreen[None]):
 
     async def _add_and_reslice(self, spec: dict) -> None:
         if not self.can_steer:
-            self.notify("this endpoint is INSPECT-only (no intervention capability)",
-                        severity="warning")
+            self.notify(
+                "this endpoint is INSPECT-only (no intervention capability)", severity="warning"
+            )
             return
         self._interventions.append(spec)
         self.notify(f"added {spec['type']} — re-slicing with it active")
@@ -379,7 +412,8 @@ class LensScreen(ModalScreen[None]):
         tid, piece = self._cell_token()
         # doctrine: steer defaults to prompt-only (service applies it); α from cell
         await self._add_and_reslice(
-            {"type": "steer", "token_id": tid, "piece": piece, "alpha": 2.0})
+            {"type": "steer", "token_id": tid, "piece": piece, "alpha": 2.0}
+        )
 
     async def action_ablate(self) -> None:
         tid, piece = self._cell_token()
@@ -393,8 +427,14 @@ class LensScreen(ModalScreen[None]):
             return
         a = self.pins[-1]
         await self._add_and_reslice(
-            {"type": "swap", "token_a": a, "token_b": tid,
-             "piece_a": self.vocab[a], "piece_b": piece})
+            {
+                "type": "swap",
+                "token_a": a,
+                "token_b": tid,
+                "piece_a": self.vocab[a],
+                "piece_b": piece,
+            }
+        )
 
     async def action_clear_interventions(self) -> None:
         if self._live_pushed:
@@ -460,8 +500,9 @@ class LensScreen(ModalScreen[None]):
         """Send the intervention set to the backend so the NEXT real chat turn is
         steered by it — the lens stops being read-only."""
         if not self.can_steer:
-            self.notify("this endpoint is INSPECT-only (no intervention capability)",
-                        severity="warning")
+            self.notify(
+                "this endpoint is INSPECT-only (no intervention capability)", severity="warning"
+            )
             return
         if not self._interventions:
             self.notify("no interventions to push — add one with s/a/w first")
@@ -472,8 +513,11 @@ class LensScreen(ModalScreen[None]):
             self.notify(f"live push failed: {e}", severity="error")
             return
         self._live_pushed = True
-        self.notify(f"pushed {out.get('count', len(self._interventions))} intervention(s) — "
-                    "your next chat turn is steered (c clears)", timeout=8)
+        self.notify(
+            f"pushed {out.get('count', len(self._interventions))} intervention(s) — "
+            "your next chat turn is steered (c clears)",
+            timeout=8,
+        )
         self._repaint()
 
     async def _safe_slice(self) -> None:

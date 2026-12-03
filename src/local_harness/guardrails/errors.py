@@ -5,8 +5,7 @@ from __future__ import annotations
 
 
 class ErrorTracker:
-    def __init__(self, max_retries: int = 3, max_tool_errors: int = 2,
-                 max_unavailable: int = 5):
+    def __init__(self, max_retries: int = 3, max_tool_errors: int = 2, max_unavailable: int = 5):
         self.max_retries = max_retries
         self.max_tool_errors = max_tool_errors
         self.consecutive_retries = 0

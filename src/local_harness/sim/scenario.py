@@ -53,9 +53,7 @@ class ScenarioFailure(AssertionError):
             screen,
         )
         label = step.label or step.keys.strip() or "<no keys>"
-        super().__init__(
-            f"[{scenario}] step {label!r}: {reason}\n--- screen ---\n{screen}"
-        )
+        super().__init__(f"[{scenario}] step {label!r}: {reason}\n--- screen ---\n{screen}")
 
 
 @runtime_checkable
@@ -104,7 +102,9 @@ async def run_scenario(driver: Driver, scenario: Scenario, on_step=None) -> None
             ok = await driver.answer_permission(step.on_permission == "allow")
             if not ok:
                 raise ScenarioFailure(
-                    scenario.name, step, "expected a permission modal; none appeared",
+                    scenario.name,
+                    step,
+                    "expected a permission modal; none appeared",
                     driver.dump(),
                 )
         if step.marker is not None:

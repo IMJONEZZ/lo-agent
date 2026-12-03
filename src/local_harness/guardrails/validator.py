@@ -26,8 +26,9 @@ class ValidationResult:
 
 
 class ResponseValidator:
-    def __init__(self, tool_names: list[str], rescue_enabled: bool = True,
-                 text_is_final: bool = True):
+    def __init__(
+        self, tool_names: list[str], rescue_enabled: bool = True, text_is_final: bool = True
+    ):
         self.tool_names = tool_names
         self.rescue_enabled = rescue_enabled
         # In this harness a bare text response normally *is* the final answer.
@@ -43,16 +44,18 @@ class ResponseValidator:
                     return ValidationResult(tool_calls=rescued, rescued=True)
             if self.text_is_final and text.strip():
                 return ValidationResult(final=True)
-            return ValidationResult(
-                nudge=Nudge(role="user", content=retry_nudge(), kind="retry")
-            )
+            return ValidationResult(nudge=Nudge(role="user", content=retry_nudge(), kind="retry"))
 
         unknown = [tc for tc in message.tool_calls if tc.name not in self.tool_names]
         if unknown:
-            return ValidationResult(nudge=Nudge(
-                role="tool", kind="unknown_tool", tool_call_id=unknown[0].id,
-                content=unknown_tool_nudge(unknown[0].name, self.tool_names),
-            ))
+            return ValidationResult(
+                nudge=Nudge(
+                    role="tool",
+                    kind="unknown_tool",
+                    tool_call_id=unknown[0].id,
+                    content=unknown_tool_nudge(unknown[0].name, self.tool_names),
+                )
+            )
 
         for tc in message.tool_calls:
             args = tc.arguments.strip()
@@ -62,8 +65,12 @@ class ResponseValidator:
                 except json.JSONDecodeError:
                     parsed = None
                 if not isinstance(parsed, dict):
-                    return ValidationResult(nudge=Nudge(
-                        role="tool", kind="bad_args", tool_call_id=tc.id,
-                        content=bad_args_nudge(tc.name, tc.arguments),
-                    ))
+                    return ValidationResult(
+                        nudge=Nudge(
+                            role="tool",
+                            kind="bad_args",
+                            tool_call_id=tc.id,
+                            content=bad_args_nudge(tc.name, tc.arguments),
+                        )
+                    )
         return ValidationResult(tool_calls=list(message.tool_calls))

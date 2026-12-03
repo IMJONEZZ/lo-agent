@@ -25,17 +25,20 @@ def _isolate_state(tmp_path, monkeypatch):
 
 def _spawn(*, ignore_term: bool = False) -> subprocess.Popen:
     """A cheap child to stop. With ignore_term it survives SIGTERM."""
-    code = ("import signal,time\n"
-            + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n" if ignore_term else "")
-            + "time.sleep(60)\n")
+    code = (
+        "import signal,time\n"
+        + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n" if ignore_term else "")
+        + "time.sleep(60)\n"
+    )
     proc = subprocess.Popen([sys.executable, "-c", code])
     time.sleep(0.5)  # let the SIGTERM handler install before we signal it
     return proc
 
 
 def _args(**kw):
-    return argparse.Namespace(**{"service_port": None, "sidecar_port": None,
-                                 "timeout": 5.0, "force": False, **kw})
+    return argparse.Namespace(
+        **{"service_port": None, "sidecar_port": None, "timeout": 5.0, "force": False, **kw}
+    )
 
 
 # ------------------------------------------------------------- state file --
@@ -49,9 +52,9 @@ def test_state_roundtrip_and_clear():
 
 
 def test_read_state_tolerates_missing_and_corrupt(tmp_path):
-    assert manager.read_state() == {}          # missing
+    assert manager.read_state() == {}  # missing
     manager.STATE_PATH.write_text("{not json")
-    assert manager.read_state() == {}          # corrupt -> not a crash
+    assert manager.read_state() == {}  # corrupt -> not a crash
 
 
 # -------------------------------------------------------- process control --
@@ -107,8 +110,13 @@ def test_stop_sidecar_kills_a_stubborn_child():
 
 def test_down_stops_service_and_sidecar(capsys):
     svc, side = _spawn(), _spawn()
-    manager.write_state(service_pid=svc.pid, service_port=19092,
-                        sidecar_pid=side.pid, sidecar_port=19091, sidecar_owned=True)
+    manager.write_state(
+        service_pid=svc.pid,
+        service_port=19092,
+        sidecar_pid=side.pid,
+        sidecar_port=19091,
+        sidecar_owned=True,
+    )
 
     cli.cmd_down(_args())
 
@@ -129,8 +137,7 @@ def test_down_with_nothing_running(capsys, monkeypatch):
 def test_down_finds_an_orphan_by_port_with_no_state(capsys, monkeypatch):
     """A run killed with SIGKILL leaves no state file — the port still finds it."""
     orphan = _spawn()
-    monkeypatch.setattr(manager, "pid_on_port",
-                        lambda port: orphan.pid if port == 8091 else None)
+    monkeypatch.setattr(manager, "pid_on_port", lambda port: orphan.pid if port == 8091 else None)
 
     cli.cmd_down(_args())
 
@@ -142,8 +149,13 @@ def test_down_finds_an_orphan_by_port_with_no_state(capsys, monkeypatch):
 def test_down_leaves_a_reused_sidecar_alone(capsys):
     """`up` reuses a sidecar it didn't start; `down` must not reap it."""
     side = _spawn()
-    manager.write_state(service_pid=None, service_port=19092,
-                        sidecar_pid=side.pid, sidecar_port=19091, sidecar_owned=False)
+    manager.write_state(
+        service_pid=None,
+        service_port=19092,
+        sidecar_pid=side.pid,
+        sidecar_port=19091,
+        sidecar_owned=False,
+    )
 
     cli.cmd_down(_args())
 
@@ -157,8 +169,13 @@ def test_down_leaves_a_reused_sidecar_alone(capsys):
 
 def test_down_force_stops_a_reused_sidecar():
     side = _spawn()
-    manager.write_state(service_pid=None, service_port=19092,
-                        sidecar_pid=side.pid, sidecar_port=19091, sidecar_owned=False)
+    manager.write_state(
+        service_pid=None,
+        service_port=19092,
+        sidecar_pid=side.pid,
+        sidecar_port=19091,
+        sidecar_owned=False,
+    )
 
     cli.cmd_down(_args(force=True))
 
@@ -169,10 +186,14 @@ def test_down_force_stops_a_reused_sidecar():
 def test_down_port_overrides_beat_recorded_state(capsys, monkeypatch):
     """--sidecar-port targets a box whose state file is stale or absent."""
     orphan = _spawn()
-    manager.write_state(service_pid=None, service_port=19092,
-                        sidecar_pid=None, sidecar_port=19091, sidecar_owned=True)
-    monkeypatch.setattr(manager, "pid_on_port",
-                        lambda port: orphan.pid if port == 12345 else None)
+    manager.write_state(
+        service_pid=None,
+        service_port=19092,
+        sidecar_pid=None,
+        sidecar_port=19091,
+        sidecar_owned=True,
+    )
+    monkeypatch.setattr(manager, "pid_on_port", lambda port: orphan.pid if port == 12345 else None)
 
     args = _args()
     args.sidecar_port = 12345
@@ -186,8 +207,9 @@ def test_down_port_overrides_beat_recorded_state(capsys, monkeypatch):
 
 
 def _detach_args(**kw):
-    return argparse.Namespace(**{"detach": True, "host": "127.0.0.1",
-                                 "service_port": 18092, "detach_wait": 5.0, **kw})
+    return argparse.Namespace(
+        **{"detach": True, "host": "127.0.0.1", "service_port": 18092, "detach_wait": 5.0, **kw}
+    )
 
 
 def test_detach_spawns_a_new_session_and_reports_ready(monkeypatch, capsys, tmp_path):
@@ -204,19 +226,23 @@ def test_detach_spawns_a_new_session_and_reports_ready(monkeypatch, capsys, tmp_
         seen["argv"], seen["kw"] = argv, kw
         return FakeProc()
 
-    monkeypatch.setattr(cli.subprocess if hasattr(cli, "subprocess") else __import__("subprocess"),
-                        "Popen", fake_popen)
+    monkeypatch.setattr(
+        cli.subprocess if hasattr(cli, "subprocess") else __import__("subprocess"),
+        "Popen",
+        fake_popen,
+    )
     monkeypatch.setattr(sys, "argv", ["lo", "lens", "up", "--detach", "--llama-server", "u"])
-    monkeypatch.setattr("httpx.get", lambda *a, **k: type(
-        "R", (), {"json": lambda self: {"status": "ok"}})())
+    monkeypatch.setattr(
+        "httpx.get", lambda *a, **k: type("R", (), {"json": lambda self: {"status": "ok"}})()
+    )
 
     cli._detach(_detach_args())
 
-    assert seen["kw"]["start_new_session"] is True     # survives SIGHUP
-    assert "--detach" not in seen["argv"]              # child must not re-detach
+    assert seen["kw"]["start_new_session"] is True  # survives SIGHUP
+    assert "--detach" not in seen["argv"]  # child must not re-detach
     out = capsys.readouterr().out
     assert "pid 4242" in out
-    assert "lo lens down" in out                       # tells you how to stop it
+    assert "lo lens down" in out  # tells you how to stop it
 
 
 def test_detach_reports_a_child_that_dies_while_starting(monkeypatch, tmp_path):

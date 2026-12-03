@@ -33,9 +33,9 @@ class ForwardResult:
     tokens: list[int]
     n_prompt: int
     n_gen: int
-    generated: list[dict]                     # [{"token": id, "piece": str}]
-    activations: dict[int, np.ndarray]        # layer -> [n_pos, d] float32
-    logits: dict[int, np.ndarray]             # pos -> [n_vocab] float32
+    generated: list[dict]  # [{"token": id, "piece": str}]
+    activations: dict[int, np.ndarray]  # layer -> [n_pos, d] float32
+    logits: dict[int, np.ndarray]  # pos -> [n_vocab] float32
     timings: dict = field(default_factory=dict)
 
     @property
@@ -102,7 +102,9 @@ class NativeClient:
         self.vocab()
         return self._vocab_attrs or []
 
-    def tokenize(self, content: str, *, add_special: bool = True, parse_special: bool = True) -> list[int]:
+    def tokenize(
+        self, content: str, *, add_special: bool = True, parse_special: bool = True
+    ) -> list[int]:
         return self._post(
             "/tokenize",
             {"content": content, "add_special": add_special, "parse_special": parse_special},
@@ -116,7 +118,9 @@ class NativeClient:
         return _piece(self._post("/detokenize", {"tokens": tokens})["content"])
 
     def apply_template(self, messages: list[dict], *, add_assistant: bool = True) -> str:
-        return self._post("/apply_template", {"messages": messages, "add_assistant": add_assistant})["prompt"]
+        return self._post(
+            "/apply_template", {"messages": messages, "add_assistant": add_assistant}
+        )["prompt"]
 
     # ------------------------------------------------------------------ #
     # backend mode: live intervention set + last completion
@@ -128,8 +132,10 @@ class NativeClient:
     def live_interventions_set(self, interventions: list[dict], *, meta=None) -> dict:
         return self._post(
             "/jlens/interventions",
-            {"interventions": [self._encode_iv(iv) for iv in interventions],
-             "meta": meta if meta is not None else {}},
+            {
+                "interventions": [self._encode_iv(iv) for iv in interventions],
+                "meta": meta if meta is not None else {},
+            },
         )
 
     def live_interventions_clear(self) -> dict:

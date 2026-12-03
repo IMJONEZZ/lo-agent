@@ -56,21 +56,35 @@ async def generate_with_skill_native(
     hot-swapped in for the duration of the call and restored afterward."""
     pipeline = await build_pipeline(skill)
     processors = [_SafeProcessor(s) for s in pipeline.stages]
-    temp = (temperature if temperature is not None
-            else skill.sampling_overrides.get("temperature", 0.7))
+    temp = (
+        temperature if temperature is not None else skill.sampling_overrides.get("temperature", 0.7)
+    )
     text_in = f"{skill.system_prompt}\n\n{prompt}" if skill.system_prompt else prompt
-    ctx = (adapters.with_adapter(skill.adapter)
-           if (adapters is not None and skill.adapter) else nullcontext())
+    ctx = (
+        adapters.with_adapter(skill.adapter)
+        if (adapters is not None and skill.adapter)
+        else nullcontext()
+    )
 
     last: NativeSkillResult | None = None
     with ctx:
         for attempt in range(max_attempts):
-            r = backend.generate(text_in, max_tokens=max_tokens, temperature=temp,
-                                 seed=seed + attempt, processors=processors)
+            r = backend.generate(
+                text_in,
+                max_tokens=max_tokens,
+                temperature=temp,
+                seed=seed + attempt,
+                processors=processors,
+            )
             text = r.text.strip()
             valid = skill.validate_output(text)
-            last = NativeSkillResult(text=text, valid=valid, attempts=attempt + 1,
-                                     adapter=skill.adapter, rewinds=getattr(r, "rewinds", 0))
+            last = NativeSkillResult(
+                text=text,
+                valid=valid,
+                attempts=attempt + 1,
+                adapter=skill.adapter,
+                rewinds=getattr(r, "rewinds", 0),
+            )
             if valid:
                 break
     assert last is not None

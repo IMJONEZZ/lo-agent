@@ -33,8 +33,16 @@ def chat_response(
     if with_logprobs:
         choice["logprobs"] = {
             "content": [
-                {"token": "x", "logprob": -0.05, "top_logprobs": [{"token": "x", "logprob": -0.05}]},
-                {"token": "y", "logprob": -0.50, "top_logprobs": [{"token": "y", "logprob": -0.50}]},
+                {
+                    "token": "x",
+                    "logprob": -0.05,
+                    "top_logprobs": [{"token": "x", "logprob": -0.05}],
+                },
+                {
+                    "token": "y",
+                    "logprob": -0.50,
+                    "top_logprobs": [{"token": "y", "logprob": -0.50}],
+                },
             ]
         }
     return {
@@ -57,18 +65,39 @@ def _sse_from_chat(resp: dict[str, Any], with_logprobs: bool = True) -> str:
     events = [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}]
     content = msg.get("content") or ""
     for i in range(0, len(content), 4):
-        events.append({"choices": [{"index": 0, "delta": {"content": content[i:i + 4]}}]})
+        events.append({"choices": [{"index": 0, "delta": {"content": content[i : i + 4]}}]})
     for tc in msg.get("tool_calls") or []:
         fn = tc["function"]
-        events.append({"choices": [{"index": 0, "delta": {"tool_calls": [
-            {"index": 0, "id": tc["id"], "type": "function",
-             "function": {"name": fn["name"], "arguments": fn["arguments"]}}]}}]})
+        events.append(
+            {
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": tc["id"],
+                                    "type": "function",
+                                    "function": {"name": fn["name"], "arguments": fn["arguments"]},
+                                }
+                            ]
+                        },
+                    }
+                ]
+            }
+        )
     lp = (choice.get("logprobs") or {}).get("content")
     if with_logprobs and lp:
         events.append({"choices": [{"index": 0, "delta": {}, "logprobs": {"content": lp}}]})
-    events.append({"choices": [{"index": 0, "delta": {},
-                               "finish_reason": choice.get("finish_reason", "stop")}],
-                   "usage": resp.get("usage", {})})
+    events.append(
+        {
+            "choices": [
+                {"index": 0, "delta": {}, "finish_reason": choice.get("finish_reason", "stop")}
+            ],
+            "usage": resp.get("usage", {}),
+        }
+    )
     body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
     return body + "data: [DONE]\n\n"
 
@@ -84,8 +113,7 @@ def _to_post_sampling_shape(resp: dict[str, Any]) -> dict[str, Any]:
     for t in lp:
         t["prob"] = math.exp(t.pop("logprob"))
         t["top_probs"] = [
-            {"token": x["token"], "prob": math.exp(x["logprob"])}
-            for x in t.pop("top_logprobs", [])
+            {"token": x["token"], "prob": math.exp(x["logprob"])} for x in t.pop("top_logprobs", [])
         ]
     return resp
 
@@ -120,7 +148,9 @@ class MockLlamaCpp:
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "test-model", "owned_by": "llamacpp"}]})
+            return httpx.Response(
+                200, json={"data": [{"id": "test-model", "owned_by": "llamacpp"}]}
+            )
         if path == "/props":
             gen: dict[str, Any] = {}
             if self.post_sampling:  # recent llama.cpp lists it in the default params
@@ -148,10 +178,13 @@ class MockLlamaCpp:
                 text, finish = self.completion_fn(body.get("prompt", ""), body)
             else:
                 text, finish = " upon", "stop"
-            return httpx.Response(200, json={
-                "choices": [{"text": text, "finish_reason": finish}],
-                "usage": {"completion_tokens": max(1, len(text.split()))},
-            })
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"text": text, "finish_reason": finish}],
+                    "usage": {"completion_tokens": max(1, len(text.split()))},
+                },
+            )
         if path == "/v1/chat/completions":
             if self.fail_after is not None and self.chat_calls >= self.fail_after:
                 raise httpx.ConnectError("mock server crashed")
@@ -170,8 +203,10 @@ class MockLlamaCpp:
                 resp = _to_post_sampling_shape(resp)
             if body.get("stream"):
                 return httpx.Response(
-                    200, text=_sse_from_chat(resp, with_logprobs=bool(body.get("logprobs"))),
-                    headers={"content-type": "text/event-stream"})
+                    200,
+                    text=_sse_from_chat(resp, with_logprobs=bool(body.get("logprobs"))),
+                    headers={"content-type": "text/event-stream"},
+                )
             return httpx.Response(200, json=resp)
         return httpx.Response(404)
 
@@ -192,7 +227,8 @@ class MockGeneric:
         if path == "/v1/chat/completions":
             self.counter += 1
             return httpx.Response(
-                200, json=chat_response(content=f"nondeterministic-{self.counter}", with_logprobs=False)
+                200,
+                json=chat_response(content=f"nondeterministic-{self.counter}", with_logprobs=False),
             )
         return httpx.Response(404)
 

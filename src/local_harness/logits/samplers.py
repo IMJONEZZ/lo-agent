@@ -16,14 +16,24 @@ _LLAMACPP_EXPANSIONS = {
     "typical_p": lambda v: {"typical_p": v},
     "top_n_sigma": lambda v: {"top_n_sigma": v},
     "repeat_penalty": lambda v: {"repeat_penalty": v},
-    "mirostat": lambda v: {"mirostat": v.get("mode", 2), "mirostat_tau": v.get("tau", 5.0),
-                            "mirostat_eta": v.get("eta", 0.1)},
-    "dynatemp": lambda v: {"dynatemp_range": v.get("range", 0.0),
-                            "dynatemp_exponent": v.get("exponent", 1.0)},
-    "dry": lambda v: {"dry_multiplier": v.get("multiplier", 0.8), "dry_base": v.get("base", 1.75),
-                       "dry_allowed_length": v.get("allowed_length", 2)},
-    "xtc": lambda v: {"xtc_probability": v.get("probability", 0.5),
-                       "xtc_threshold": v.get("threshold", 0.1)},
+    "mirostat": lambda v: {
+        "mirostat": v.get("mode", 2),
+        "mirostat_tau": v.get("tau", 5.0),
+        "mirostat_eta": v.get("eta", 0.1),
+    },
+    "dynatemp": lambda v: {
+        "dynatemp_range": v.get("range", 0.0),
+        "dynatemp_exponent": v.get("exponent", 1.0),
+    },
+    "dry": lambda v: {
+        "dry_multiplier": v.get("multiplier", 0.8),
+        "dry_base": v.get("base", 1.75),
+        "dry_allowed_length": v.get("allowed_length", 2),
+    },
+    "xtc": lambda v: {
+        "xtc_probability": v.get("probability", 0.5),
+        "xtc_threshold": v.get("threshold", 0.1),
+    },
     "sampler_order": lambda v: {"samplers": v},
 }
 

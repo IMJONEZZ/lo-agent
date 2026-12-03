@@ -40,9 +40,18 @@ class Run:
         self.log = EventLog(":memory:")
         self.rid = self.log.create_run("task")
         self.calls = 0
-        self.log.append(self.rid, GOAL_SET, {"condition": "the tests pass", "cap": 150,
-                                             "verify": None, "mode": "goal", "fields": {},
-                                             **goal})
+        self.log.append(
+            self.rid,
+            GOAL_SET,
+            {
+                "condition": "the tests pass",
+                "cap": 150,
+                "verify": None,
+                "mode": "goal",
+                "fields": {},
+                **goal,
+            },
+        )
 
     def events(self):
         return self.log.events(self.rid)
@@ -51,10 +60,16 @@ class Run:
         return decide(self.events())
 
     def model_call(self, **reply):
-        self.log.append(self.rid, MODEL_CALL, {
-            "call_index": self.calls, "seed": 1 + self.calls,
-            "request_body": {"messages": [{"role": "user", "content": "round"}]},
-            "response": chat_response(**reply)})
+        self.log.append(
+            self.rid,
+            MODEL_CALL,
+            {
+                "call_index": self.calls,
+                "seed": 1 + self.calls,
+                "request_body": {"messages": [{"role": "user", "content": "round"}]},
+                "response": chat_response(**reply),
+            },
+        )
         self.calls += 1
 
     def round(self, n, *, tools=(), end="completed", claim=None, source="goal"):
@@ -62,12 +77,20 @@ class Run:
         self.log.append(self.rid, USER_MESSAGE, {"content": f"round {n}", "source": source})
         for name, args in tools:
             self.model_call(tool_calls=[(f"c{self.calls}", name, args)])
-            self.log.append(self.rid, TOOL_CALL, {"tool_call_id": f"c{self.calls - 1}",
-                                                  "name": name, "arguments": args,
-                                                  "result": "ok"})
+            self.log.append(
+                self.rid,
+                TOOL_CALL,
+                {
+                    "tool_call_id": f"c{self.calls - 1}",
+                    "name": name,
+                    "arguments": args,
+                    "result": "ok",
+                },
+            )
         if claim:
-            self.log.append(self.rid, GOAL_CLAIM, {"round": n, "kind": claim[0],
-                                                   "summary": claim[1]})
+            self.log.append(
+                self.rid, GOAL_CLAIM, {"round": n, "kind": claim[0], "summary": claim[1]}
+            )
         if end == "completed":
             self.model_call(content="done for now")
             self.log.append(self.rid, RUN_COMPLETED, {"answer": "done for now"})
@@ -76,13 +99,19 @@ class Run:
         return self
 
     def judge(self, n, answer, reason="", mode="check"):
-        self.log.append(self.rid, GOAL_JUDGE, {"round": n, "mode": mode, "answer": answer,
-                                               "reason": reason, "parsed": True})
+        self.log.append(
+            self.rid,
+            GOAL_JUDGE,
+            {"round": n, "mode": mode, "answer": answer, "reason": reason, "parsed": True},
+        )
         return self
 
     def verify(self, n, code, output=""):
-        self.log.append(self.rid, GOAL_VERIFY, {"round": n, "command": "pytest -q",
-                                                "exit_code": code, "output": output})
+        self.log.append(
+            self.rid,
+            GOAL_VERIFY,
+            {"round": n, "command": "pytest -q", "exit_code": code, "output": output},
+        )
         return self
 
     def status(self, status, reason=""):
@@ -124,7 +153,8 @@ def test_the_judge_checks_a_round_without_a_claim():
     assert (d.action, d.round) == ("round", 2)
     assert "round 2 of 150" in d.message and "the tests pass" in d.message
     assert Run().round(1).judge(1, "true").decide() == Decision(
-        "stop", round=1, status=g.MET, reason="the judge answered true")
+        "stop", round=1, status=g.MET, reason="the judge answered true"
+    )
 
 
 def test_a_round_that_ran_out_of_steps_is_still_checked():
@@ -230,8 +260,7 @@ def test_resume_starts_a_new_stretch():
     run = Run().round(1, tools=work(1)).judge(1, "false").round(2, end="interrupted")
     run.status(g.PAUSED, "the round was interrupted")
     goal = goal_state(run.events())
-    assert (goal.status, goal.round, goal.last_reason) == (
-        g.PAUSED, 2, "the round was interrupted")
+    assert (goal.status, goal.round, goal.last_reason) == (g.PAUSED, 2, "the round was interrupted")
     assert run.decide() == Decision("idle")
     run.status(g.ACTIVE, "resumed")
     assert goal_state(run.events()).round == 0
@@ -248,8 +277,9 @@ def test_a_turn_after_a_stop_is_not_a_goal_round():
     run = Run().round(1, tools=work(1), claim=("blocked", "need a key")).status(g.BLOCKED)
     run.log.append(run.rid, USER_MESSAGE, {"content": "what now?", "source": "user"})
     run.model_call(tool_calls=[("x", "grep", "{}")])
-    run.log.append(run.rid, TOOL_CALL, {"tool_call_id": "x", "name": "grep",
-                                        "arguments": "{}", "result": ""})
+    run.log.append(
+        run.rid, TOOL_CALL, {"tool_call_id": "x", "name": "grep", "arguments": "{}", "result": ""}
+    )
     run.log.append(run.rid, RUN_COMPLETED, {"answer": "ok"})
     goal = goal_state(run.events())
     assert [r.work for r in goal.rounds] == [['read_file:{"path": "f1.py"}']]
@@ -269,21 +299,49 @@ def test_a_users_message_can_open_a_round():
 
 def test_goal_set_payload_fills_in_the_defaults():
     assert g.goal_set_payload("  the tests pass ") == {
-        "condition": "the tests pass", "cap": 150, "verify": None, "verify_timeout": 600,
-        "judge_model": None, "mode": "goal", "fields": {}}
-    p = g.goal_set_payload("x", cap=5, verify=" pytest -q ", verify_timeout=1200.5,
-                           judge_model="small", mode="guided", fields={"scope": 3})
-    assert (p["cap"], p["verify"], p["verify_timeout"], p["judge_model"], p["mode"],
-            p["fields"]) == (5, "pytest -q", 1200.5, "small", "guided", {"scope": "3"})
+        "condition": "the tests pass",
+        "cap": 150,
+        "verify": None,
+        "verify_timeout": 600,
+        "judge_model": None,
+        "mode": "goal",
+        "fields": {},
+    }
+    p = g.goal_set_payload(
+        "x",
+        cap=5,
+        verify=" pytest -q ",
+        verify_timeout=1200.5,
+        judge_model="small",
+        mode="guided",
+        fields={"scope": 3},
+    )
+    assert (
+        p["cap"],
+        p["verify"],
+        p["verify_timeout"],
+        p["judge_model"],
+        p["mode"],
+        p["fields"],
+    ) == (5, "pytest -q", 1200.5, "small", "guided", {"scope": "3"})
     assert g.goal_set_payload("x", verify="   ")["verify"] is None
 
 
 def test_goal_set_payload_refuses_what_cant_make_a_goal():
-    bad = [dict(condition=""), dict(condition="   "), dict(condition=None),
-           dict(condition="x", cap=0), dict(condition="x", cap=True), dict(condition="x", cap="5"),
-           dict(condition="x", verify=["pytest"]), dict(condition="x", verify_timeout=0),
-           dict(condition="x", verify_timeout=True), dict(condition="x", judge_model=3),
-           dict(condition="x", mode="loop"), dict(condition="x", fields=["scope"])]
+    bad = [
+        dict(condition=""),
+        dict(condition="   "),
+        dict(condition=None),
+        dict(condition="x", cap=0),
+        dict(condition="x", cap=True),
+        dict(condition="x", cap="5"),
+        dict(condition="x", verify=["pytest"]),
+        dict(condition="x", verify_timeout=0),
+        dict(condition="x", verify_timeout=True),
+        dict(condition="x", judge_model=3),
+        dict(condition="x", mode="loop"),
+        dict(condition="x", fields=["scope"]),
+    ]
     for kw in bad:
         condition = kw.pop("condition")
         try:
@@ -331,26 +389,53 @@ def _judged_run():
     run = Run()
     run.log.append(run.rid, GOAL_ROUND, {"round": 1, "source": "goal"})
     # an early, long-gone call: a compacted context no longer carries its messages
-    run.log.append(run.rid, MODEL_CALL, {"call_index": 0, "request_body": {"messages": [
-        {"role": "system", "content": "SYSTEM PROMPT"},
-        {"role": "user", "content": "OLD MESSAGE"}]},
-        "response": chat_response(content="old reply")})
-    run.log.append(run.rid, MODEL_CALL, {"call_index": 1, "request_body": {"messages": [
-        {"role": "system", "content": "SYSTEM PROMPT"},
-        {"role": "user", "content": "[summary of earlier work]"},
-        {"role": "user", "content": "Goal: the tests pass"}]},
-        "response": chat_response(tool_calls=[("c1", "bash", '{"cmd": "pytest -q"}')])})
-    run.log.append(run.rid, TOOL_CALL, {"tool_call_id": "c1", "name": "bash",
-                                        "arguments": '{"cmd": "pytest -q"}',
-                                        "result": "40 passed"})
+    run.log.append(
+        run.rid,
+        MODEL_CALL,
+        {
+            "call_index": 0,
+            "request_body": {
+                "messages": [
+                    {"role": "system", "content": "SYSTEM PROMPT"},
+                    {"role": "user", "content": "OLD MESSAGE"},
+                ]
+            },
+            "response": chat_response(content="old reply"),
+        },
+    )
+    run.log.append(
+        run.rid,
+        MODEL_CALL,
+        {
+            "call_index": 1,
+            "request_body": {
+                "messages": [
+                    {"role": "system", "content": "SYSTEM PROMPT"},
+                    {"role": "user", "content": "[summary of earlier work]"},
+                    {"role": "user", "content": "Goal: the tests pass"},
+                ]
+            },
+            "response": chat_response(tool_calls=[("c1", "bash", '{"cmd": "pytest -q"}')]),
+        },
+    )
+    run.log.append(
+        run.rid,
+        TOOL_CALL,
+        {
+            "tool_call_id": "c1",
+            "name": "bash",
+            "arguments": '{"cmd": "pytest -q"}',
+            "result": "40 passed",
+        },
+    )
     run.log.append(run.rid, RUN_FAILED, {"error": "max_steps exceeded"})
     return run
 
 
 def test_the_judge_sees_the_conversation_as_the_agent_last_saw_it():
     text = g.judge_transcript(_judged_run().events())
-    assert "SYSTEM PROMPT" not in text   # the harness's system prompt is left out
-    assert "OLD MESSAGE" not in text     # compacted away before the last call
+    assert "SYSTEM PROMPT" not in text  # the harness's system prompt is left out
+    assert "OLD MESSAGE" not in text  # compacted away before the last call
     assert "[summary of earlier work]" in text
     assert '[called bash({"cmd": "pytest -q"})]' in text
     assert "[tool result: bash]\n40 passed" in text  # logged after the last call
@@ -359,24 +444,34 @@ def test_the_judge_sees_the_conversation_as_the_agent_last_saw_it():
 def test_the_judge_request():
     run = _judged_run()
     goal = goal_state(run.events())
-    body = g.judge_request(goal, 1, g.CHECK, run.events(), model="m", base_seed=5,
-                           server_grammar="gbnf")
+    body = g.judge_request(
+        goal, 1, g.CHECK, run.events(), model="m", base_seed=5, server_grammar="gbnf"
+    )
     assert body["model"] == "m" and "tools" not in body
     assert body["seed"] == 5 + g.JUDGE_SEED_OFFSET + 1 and body["temperature"] == 0.0
     assert body["messages"][0] == {"role": "system", "content": g.JUDGE_SYSTEM}
     user = body["messages"][1]["content"]
     assert user.startswith("Goal: the tests pass")
-    assert user.endswith("Is the goal complete based on the work so far? "
-                         "Answer with one word: true or false.")
+    assert user.endswith(
+        "Is the goal complete based on the work so far? " "Answer with one word: true or false."
+    )
     assert body["grammar"] == g.check_grammar().to_gbnf()
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
     assert body["max_tokens"] == 8
     # the same events always give the same request
-    assert body == g.judge_request(goal, 1, g.CHECK, run.events(), model="m",
-                                   base_seed=5, server_grammar="gbnf")
+    assert body == g.judge_request(
+        goal, 1, g.CHECK, run.events(), model="m", base_seed=5, server_grammar="gbnf"
+    )
 
-    guided = g.judge_request(goal, 1, g.VERDICT, run.events(), model="m",
-                             server_grammar="guided", claim_summary="40 passed")
+    guided = g.judge_request(
+        goal,
+        1,
+        g.VERDICT,
+        run.events(),
+        model="m",
+        server_grammar="guided",
+        claim_summary="40 passed",
+    )
     assert guided["guided_grammar"] == g.verdict_grammar().to_gbnf()
     assert "The agent says the goal is complete: 40 passed" in guided["messages"][1]["content"]
     plain = g.judge_request(goal, 1, g.CHECK, run.events(), model="m", server_grammar=None)
@@ -417,8 +512,9 @@ async def test_a_goal_round_gets_the_goal_final_step_note(tmp_path):
     log = EventLog(tmp_path / "e.db")
     mock = MockLlamaCpp(script={1: chat_response(content="still working")})
     client = OpenAICompatClient("http://t", "test-model", transport=mock.transport())
-    agent = Agent(client, ToolRegistry(builtin_tools()), log, capabilities=CAPS,
-                  base_seed=1, max_steps=1)
+    agent = Agent(
+        client, ToolRegistry(builtin_tools()), log, capabilities=CAPS, base_seed=1, max_steps=1
+    )
     agent.final_step_note = g.GOAL_FINAL_STEP_NOTE
     await agent.run("work toward the goal")
     sent = mock.chat_bodies[-1]["messages"]
@@ -427,11 +523,14 @@ async def test_a_goal_round_gets_the_goal_final_step_note(tmp_path):
 
 async def test_replay_covers_the_judges_calls(tmp_path):
     judge_seed = g.judge_seed(1, 1)
-    script = {1: chat_response(content="I ran the tests: 40 passed."),
-              judge_seed: chat_response(content="true")}
+    script = {
+        1: chat_response(content="I ran the tests: 40 passed."),
+        judge_seed: chat_response(content="true"),
+    }
     log = EventLog(tmp_path / "e.db")
-    client = OpenAICompatClient("http://t", "test-model",
-                                transport=MockLlamaCpp(script=script).transport())
+    client = OpenAICompatClient(
+        "http://t", "test-model", transport=MockLlamaCpp(script=script).transport()
+    )
     rid = log.create_run("task")
     log.append(rid, GOAL_SET, {"condition": "the tests pass"})
     log.append(rid, GOAL_ROUND, {"round": 1, "source": "goal"})
@@ -441,8 +540,7 @@ async def test_replay_covers_the_judges_calls(tmp_path):
     goal = goal_state(log.events(rid))
     body = g.judge_request(goal, 1, g.CHECK, log.events(rid), model="test-model")
     response = await client.chat_body(body)
-    log.append(rid, GOAL_JUDGE, g.judge_payload(1, g.CHECK, body, response.raw,
-                                                response.timing_ms))
+    log.append(rid, GOAL_JUDGE, g.judge_payload(1, g.CHECK, body, response.raw, response.timing_ms))
     assert decide(log.events(rid)).status == g.MET
 
     report = await replay_run(log, rid, client)
@@ -450,8 +548,9 @@ async def test_replay_covers_the_judges_calls(tmp_path):
 
     # a judge that now answers differently shows up as a mismatch
     other = {**script, judge_seed: chat_response(content="false")}
-    changed = OpenAICompatClient("http://t", "test-model",
-                                 transport=MockLlamaCpp(script=other).transport())
+    changed = OpenAICompatClient(
+        "http://t", "test-model", transport=MockLlamaCpp(script=other).transport()
+    )
     report = await replay_run(log, rid, changed)
     assert not report.identical
     assert report.mismatches[0].seq == log.events(rid, type=GOAL_JUDGE)[0].seq
@@ -466,8 +565,12 @@ def test_a_failed_round_at_the_cap_stops_the_goal():
     # survived: `r.number >= goal.cap` -> `>` in the failed-round branch, which let
     # a goal run past its cap when the last round failed
     d = Run(cap=2).round(1, tools=work(1)).judge(1, "false").round(2, end="HTTP 500").decide()
-    assert (d.action, d.status, d.round, d.reason) == ("stop", g.CAPPED, 2,
-                                                       "all 2 rounds were used")
+    assert (d.action, d.status, d.round, d.reason) == (
+        "stop",
+        g.CAPPED,
+        2,
+        "all 2 rounds were used",
+    )
 
 
 def test_the_retry_prompt_names_the_next_round():
@@ -476,8 +579,13 @@ def test_the_retry_prompt_names_the_next_round():
 
 
 def test_a_true_from_the_judge_still_needs_the_verify_command_to_pass():
-    d = (Run(verify="pytest -q").round(1, tools=work(1)).judge(1, "true")
-         .verify(1, 1, "1 failed").decide())
+    d = (
+        Run(verify="pytest -q")
+        .round(1, tools=work(1))
+        .judge(1, "true")
+        .verify(1, 1, "1 failed")
+        .decide()
+    )
     assert (d.action, d.round) == ("round", 2)
     assert "`pytest -q` exited 1:\n1 failed" in d.message
 
@@ -506,14 +614,21 @@ def test_a_chat_turn_between_pause_and_resume_doesnt_hide_the_resume():
 
 
 def test_the_stop_reasons_the_user_sees():
-    assert Run().round(1, tools=work(1), end="interrupted").decide().reason == \
-        "the round was interrupted"
-    assert Run().round(1, claim=("blocked", "")).decide().reason == \
-        "the agent reported it is blocked"
+    assert (
+        Run().round(1, tools=work(1), end="interrupted").decide().reason
+        == "the round was interrupted"
+    )
+    assert (
+        Run().round(1, claim=("blocked", "")).decide().reason == "the agent reported it is blocked"
+    )
 
     def verdict(answer):
-        return (Run().round(1, tools=work(1), claim=("complete", "done"))
-                .judge(1, answer, mode=g.VERDICT).decide())
+        return (
+            Run()
+            .round(1, tools=work(1), claim=("complete", "done"))
+            .judge(1, answer, mode=g.VERDICT)
+            .decide()
+        )
 
     assert verdict(g.MET).reason == "the judge agreed the goal is met"
     assert verdict(g.IMPOSSIBLE).reason == "the judge found the goal impossible"
@@ -532,12 +647,14 @@ def test_goal_set_payload_accepts_a_cap_of_one_and_explains_refusals():
         "a goal needs a condition": dict(condition=""),
         "the round cap must be a whole number, at least 1": dict(condition="x", cap=0),
         "the verify command must be a string": dict(condition="x", verify=["pytest"]),
-        "the verify timeout must be a positive number of seconds":
-            dict(condition="x", verify_timeout=0),
+        "the verify timeout must be a positive number of seconds": dict(
+            condition="x", verify_timeout=0
+        ),
         "the judge model must be a string": dict(condition="x", judge_model=3),
         "the goal mode must be one of goal, guided": dict(condition="x", mode="loop"),
-        "the goal's fields must be an object of names to text":
-            dict(condition="x", fields=["scope"]),
+        "the goal's fields must be an object of names to text": dict(
+            condition="x", fields=["scope"]
+        ),
     }
     for message, kw in cases.items():
         condition = kw.pop("condition")
@@ -582,8 +699,10 @@ async def test_the_goal_tools_reply_says_what_happens_next():
 def test_a_guided_goals_mode_and_fields_are_read_back_from_the_log():
     run = Run(mode="guided", fields={"scope": "docs/", "done when": "the build passes"})
     goal = goal_state(run.events())
-    assert (goal.mode, goal.fields) == ("guided", {"scope": "docs/",
-                                                   "done when": "the build passes"})
+    assert (goal.mode, goal.fields) == (
+        "guided",
+        {"scope": "docs/", "done when": "the build passes"},
+    )
 
 
 def test_judge_payload_keeps_the_timing_and_no_reason_for_a_check():
@@ -617,35 +736,48 @@ def test_the_judge_request_carries_the_transcript():
 
 def test_the_judge_reads_the_latest_model_call_wherever_it_sits():
     # survived: searching back two events at a time, which can skip the latest call
-    calls = [_model_call([{"role": "user", "content": "FIRST"}], content="reply 1"),
-             _model_call([{"role": "user", "content": "SECOND"}], content="reply 2")]
+    calls = [
+        _model_call([{"role": "user", "content": "FIRST"}], content="reply 1"),
+        _model_call([{"role": "user", "content": "SECOND"}], content="reply 2"),
+    ]
     for tail in ([], [(RUN_COMPLETED, {"answer": "x"})]):  # either parity
         text = g.judge_transcript(_log_with(*calls, *tail))
         assert text == "[user]\nSECOND\n\n[assistant]\nreply 2"
 
 
 def test_tool_results_from_before_the_last_call_appear_once():
-    call = {"id": "c1", "type": "function",
-            "function": {"name": "bash", "arguments": '{"cmd": "ls"}'}}
+    call = {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "bash", "arguments": '{"cmd": "ls"}'},
+    }
     events = _log_with(
-        _model_call([{"role": "user", "content": "go"}],
-                    tool_calls=[("c1", "bash", '{"cmd": "ls"}')]),
+        _model_call(
+            [{"role": "user", "content": "go"}], tool_calls=[("c1", "bash", '{"cmd": "ls"}')]
+        ),
         (TOOL_CALL, {"name": "bash", "arguments": '{"cmd": "ls"}', "result": "EARLIER"}),
-        _model_call([{"role": "user", "content": "go"},
-                     {"role": "assistant", "content": None, "tool_calls": [call]},
-                     {"role": "tool", "name": "bash", "content": "EARLIER"}], content="done"))
+        _model_call(
+            [
+                {"role": "user", "content": "go"},
+                {"role": "assistant", "content": None, "tool_calls": [call]},
+                {"role": "tool", "name": "bash", "content": "EARLIER"},
+            ],
+            content="done",
+        ),
+    )
     assert g.judge_transcript(events) == (
         '[user]\ngo\n\n[assistant]\n[called bash({"cmd": "ls"})]\n\n'
-        "[tool result: bash]\nEARLIER\n\n[assistant]\ndone")
+        "[tool result: bash]\nEARLIER\n\n[assistant]\ndone"
+    )
 
 
 def test_the_judge_transcript_cuts_long_tool_results_and_then_old_text():
     exact, long = "x" * 2000, "y" * 2001  # the default cut is 2000 characters
     events = _log_with(
-        _model_call([{"role": "user", "content": "go"}],
-                    tool_calls=[("c1", "bash", "{}")]),
+        _model_call([{"role": "user", "content": "go"}], tool_calls=[("c1", "bash", "{}")]),
         (TOOL_CALL, {"name": "bash", "arguments": "{}", "result": exact}),
-        (TOOL_CALL, {"name": "bash", "arguments": "{}", "result": long}))
+        (TOOL_CALL, {"name": "bash", "arguments": "{}", "result": long}),
+    )
     text = g.judge_transcript(events)
     assert f"[tool result: bash]\n{exact}\n\n" in text  # at the limit: kept whole
     assert text.endswith(f"[tool result: bash]\n{'y' * 2000} [cut]")
@@ -656,11 +788,14 @@ def test_the_judge_transcript_cuts_long_tool_results_and_then_old_text():
 
 
 def test_the_judge_reads_messages_whose_content_is_a_list_of_parts():
-    parts = [{"type": "text", "text": "PART-ONE"},
-             {"type": "image_url", "image_url": {"url": "data:,"}},
-             {"type": "text", "text": "PART-TWO"}]
-    text = g.judge_transcript(_log_with(_model_call([{"role": "user", "content": parts}],
-                                                    content="seen")))
+    parts = [
+        {"type": "text", "text": "PART-ONE"},
+        {"type": "image_url", "image_url": {"url": "data:,"}},
+        {"type": "text", "text": "PART-TWO"},
+    ]
+    text = g.judge_transcript(
+        _log_with(_model_call([{"role": "user", "content": parts}], content="seen"))
+    )
     assert text == "[user]\nPART-ONE  PART-TWO\n\n[assistant]\nseen"
 
 
@@ -672,12 +807,20 @@ def test_the_judge_request_is_a_system_then_a_user_message():
 
 def test_verify_feedback_keeps_the_last_20_lines_and_2000_characters():
     lines = "\n".join(f"line {i}" for i in range(1, 26))
-    d = (Run(verify="pytest -q").round(1, tools=work(1), claim=("complete", "done"))
-         .verify(1, 1, lines).decide())
+    d = (
+        Run(verify="pytest -q")
+        .round(1, tools=work(1), claim=("complete", "done"))
+        .verify(1, 1, lines)
+        .decide()
+    )
     assert "line 6\n" in d.message and "line 5\n" not in d.message
     wide = "z" * 2500
-    d = (Run(verify="pytest -q").round(1, tools=work(1), claim=("complete", "done"))
-         .verify(1, 1, wide).decide())
+    d = (
+        Run(verify="pytest -q")
+        .round(1, tools=work(1), claim=("complete", "done"))
+        .verify(1, 1, wide)
+        .decide()
+    )
     assert f"`pytest -q` exited 1:\n{'z' * 2000}\n" in d.message
     assert "z" * 2001 not in d.message
 

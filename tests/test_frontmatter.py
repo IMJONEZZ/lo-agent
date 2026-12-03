@@ -15,16 +15,12 @@ def test_inline_list():
 
 
 def test_block_list():
-    meta, _ = split_frontmatter(
-        "---\nsteps:\n  - first\n  - second\n---\nbody"
-    )
+    meta, _ = split_frontmatter("---\nsteps:\n  - first\n  - second\n---\nbody")
     assert meta["steps"] == ["first", "second"]
 
 
 def test_bool_int_null_coercion():
-    meta, _ = split_frontmatter(
-        "---\nsubtask: true\nlimit: 5\ntemp: 0.3\nempty: null\n---\nx"
-    )
+    meta, _ = split_frontmatter("---\nsubtask: true\nlimit: 5\ntemp: 0.3\nempty: null\n---\nx")
     assert meta["subtask"] is True
     assert meta["limit"] == 5
     assert meta["temp"] == 0.3
@@ -32,15 +28,13 @@ def test_bool_int_null_coercion():
 
 
 def test_block_scalar_prompt():
-    meta, body = split_frontmatter(
-        "---\nprompt: |\n  line one\n  line two\n---\nbody"
-    )
+    meta, body = split_frontmatter("---\nprompt: |\n  line one\n  line two\n---\nbody")
     assert meta["prompt"] == "line one\nline two"
     assert body == "body"
 
 
 def test_quoted_string_keeps_special():
-    meta, _ = split_frontmatter("---\ndesc: \"a: colon, and [brackets]\"\n---\nx")
+    meta, _ = split_frontmatter('---\ndesc: "a: colon, and [brackets]"\n---\nx')
     assert meta["desc"] == "a: colon, and [brackets]"
 
 

@@ -13,7 +13,6 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from ..inference.capabilities import Capabilities
 from .pipeline import StageResolution, StageStatus
@@ -37,8 +36,14 @@ class BiasProfile:
         return cls(
             name="concise",
             description="Promote sentence endings and EOS-adjacent punctuation.",
-            string_biases={".": 1.5, ".\n": 1.5, "!": 0.5, " however": -2.0,
-                           " Additionally": -3.0, " Furthermore": -3.0},
+            string_biases={
+                ".": 1.5,
+                ".\n": 1.5,
+                "!": 0.5,
+                " however": -2.0,
+                " Additionally": -3.0,
+                " Furthermore": -3.0,
+            },
         )
 
     @classmethod
@@ -123,11 +128,13 @@ class BiasStage:
             return StageResolution(self.name, StageStatus.UNAVAILABLE, note="no logit_bias support")
         if not self.token_biases:
             return StageResolution(
-                self.name, StageStatus.UNAVAILABLE,
+                self.name,
+                StageStatus.UNAVAILABLE,
                 note="string biases not resolved to token ids (no /tokenize?)",
             )
         return StageResolution(
-            self.name, StageStatus.NATIVE,
+            self.name,
+            StageStatus.NATIVE,
             {"logit_bias": {str(k): v for k, v in self.token_biases.items()}},
             note=f"profile={self.profile.name}",
         )

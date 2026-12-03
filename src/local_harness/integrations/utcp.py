@@ -35,12 +35,14 @@ class UTCPClient:
         for spec in manual.get("tools", []):
             name = spec["name"]
             tmpl = spec.get("tool_call_template") or spec.get("call_template") or {}
-            out.append(Tool(
-                name=f"{namespace}.{name}" if namespace else name,
-                description=spec.get("description", ""),
-                parameters=spec.get("inputs") or {"type": "object", "properties": {}},
-                fn=self._make_caller(tmpl),
-            ))
+            out.append(
+                Tool(
+                    name=f"{namespace}.{name}" if namespace else name,
+                    description=spec.get("description", ""),
+                    parameters=spec.get("inputs") or {"type": "object", "properties": {}},
+                    fn=self._make_caller(tmpl),
+                )
+            )
         return out
 
     def _make_caller(self, tmpl: dict[str, Any]):
@@ -67,7 +69,8 @@ class UTCPClient:
                 cmd = base if isinstance(base, list) else shlex.split(base)
                 cmd = [*cmd, json.dumps(kwargs)]
                 proc = await asyncio.create_subprocess_exec(
-                    *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+                    *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+                )
                 out, _ = await proc.communicate()
                 return out.decode().strip()
 
@@ -78,8 +81,9 @@ class UTCPClient:
         await self._http.aclose()
 
 
-def register_utcp(registry, manual: dict[str, Any], *, namespace: str = "",
-                  http: httpx.AsyncClient | None = None) -> list[str]:
+def register_utcp(
+    registry, manual: dict[str, Any], *, namespace: str = "", http: httpx.AsyncClient | None = None
+) -> list[str]:
     """Load a UTCP manual and register its tools. Returns the registered names."""
     client = UTCPClient(http=http)
     tools = client.tools_from_manual(manual, namespace=namespace)

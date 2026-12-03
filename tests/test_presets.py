@@ -18,16 +18,21 @@ def test_presets_define_distinct_profiles():
         assert p.permissions().decide("bash") == "deny"
         assert p.permissions().decide("grep") == "allow"
     assert "PLAN" in plan.system_prompt and "EXPLORE" in explore.system_prompt
-    assert get_preset("nonsense").name == "build"   # unknown falls back
+    assert get_preset("nonsense").name == "build"  # unknown falls back
 
 
 def test_agent_exposes_only_preset_tools(tmp_path):
     explore = get_preset("explore")
-    agent = Agent(None, ToolRegistry(builtin_tools()), EventLog(tmp_path / "e.db"),
-                  system_prompt=explore.system_prompt, sampling=explore.sampling,
-                  exposed_tools=explore.exposed())
+    agent = Agent(
+        None,
+        ToolRegistry(builtin_tools()),
+        EventLog(tmp_path / "e.db"),
+        system_prompt=explore.system_prompt,
+        sampling=explore.sampling,
+        exposed_tools=explore.exposed(),
+    )
     names = {s["function"]["name"] for s in agent._tool_schemas()}
-    assert "read_file" in names and "grep" in names      # exposed
+    assert "read_file" in names and "grep" in names  # exposed
     assert "write_file" not in names and "bash" not in names  # hidden in explore
     assert agent.system_prompt == explore.system_prompt
 

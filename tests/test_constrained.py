@@ -9,7 +9,9 @@ import pytest
 
 from local_harness.agent.codemode import code_mode_access
 from local_harness.agent.constrained import (
-    CONSTRAINED_TOOL_NAME, constrained_tool, rules_from_text,
+    CONSTRAINED_TOOL_NAME,
+    constrained_tool,
+    rules_from_text,
 )
 from local_harness.agent.loop import Agent
 from local_harness.agent.permissions import default_permissions
@@ -28,11 +30,13 @@ def _client(reply):
 
 
 def test_rules_from_text_reads_gbnf_style_rules():
-    rules = rules_from_text('# a comment\nroot ::= "SET " dev " = " num ";"\n'
-                            'dev ::= "heater" | "fan"\nnum ::= [0-9]+\n')
+    rules = rules_from_text(
+        '# a comment\nroot ::= "SET " dev " = " num ";"\n'
+        'dev ::= "heater" | "fan"\nnum ::= [0-9]+\n'
+    )
     assert rules["dev"] == '"heater" | "fan"'
-    assert rules["num"] == "/[0-9]/+"                 # GBNF class -> lo regex atom
-    assert rules_from_text('root ::= "[0-9]"')["root"] == '"[0-9]"'   # not inside quotes
+    assert rules["num"] == "/[0-9]/+"  # GBNF class -> lo regex atom
+    assert rules_from_text('root ::= "[0-9]"')["root"] == '"[0-9]"'  # not inside quotes
 
 
 def test_rules_from_text_needs_a_root_and_rule_lines():
@@ -44,9 +48,10 @@ def test_rules_from_text_needs_a_root_and_rule_lines():
 
 async def test_inline_grammar_output_is_returned_when_it_matches():
     tool = constrained_tool(_client("SET heater = 21;"), Capabilities)
-    out = await tool.fn(prompt="set the heater to 21",
-                        grammar='root ::= "SET " dev " = " num ";"\n'
-                                'dev ::= "heater" | "fan"\nnum ::= [0-9]+')
+    out = await tool.fn(
+        prompt="set the heater to 21",
+        grammar='root ::= "SET " dev " = " num ";"\n' 'dev ::= "heater" | "fan"\nnum ::= [0-9]+',
+    )
     assert out == "SET heater = 21;"
 
 
@@ -57,11 +62,16 @@ async def test_output_that_never_matches_is_an_error():
 
 
 async def test_json_schema_and_named_skill():
-    schema = {"type": "object", "properties": {"colour": {"enum": ["red", "teal"]}},
-              "required": ["colour"]}
+    schema = {
+        "type": "object",
+        "properties": {"colour": {"enum": ["red", "teal"]}},
+        "required": ["colour"],
+    }
     tool = constrained_tool(_client('{"colour": "teal"}'), Capabilities)
     assert json.loads(await tool.fn(prompt="pick", json_schema=schema)) == {"colour": "teal"}
-    assert json.loads(await tool.fn(prompt="pick", json_schema=json.dumps(schema)))["colour"] == "teal"
+    assert (
+        json.loads(await tool.fn(prompt="pick", json_schema=json.dumps(schema)))["colour"] == "teal"
+    )
     yes = constrained_tool(_client("yes"), Capabilities)
     assert await yes.fn(prompt="is 2 > 1?", skill="yes_no") == "yes"
 
@@ -70,7 +80,8 @@ async def test_bad_requests_say_why():
     tool = constrained_tool(_client("x"), Capabilities)
     assert (await tool.fn(prompt="p")).startswith("error: give exactly one")
     assert (await tool.fn(prompt="p", skill="yes_no", grammar='root ::= "a"')).startswith(
-        "error: give exactly one")
+        "error: give exactly one"
+    )
     assert "couldn't use that constraint" in await tool.fn(prompt="p", skill="no_such_skill")
     assert "couldn't use that constraint" in await tool.fn(prompt="p", grammar="root ::= ((")
 

@@ -8,7 +8,10 @@ import io
 from rich.console import Console
 
 from local_harness.events.log import (
-    MODEL_CALL, RUN_COMPLETED, TOOL_CALL, Event, EventLog,
+    MODEL_CALL,
+    RUN_COMPLETED,
+    Event,
+    EventLog,
 )
 from local_harness.tui import app as tui_app
 from local_harness.tui import render
@@ -27,6 +30,7 @@ def ev(type: str, payload: dict, run_id: str = "r") -> Event:
 
 
 # --- artifacts -------------------------------------------------------------
+
 
 def test_file_artifact_highlights_and_titles():
     out = text_of(render.file_artifact("pkg/mod.py", "def f():\n    return 1\n", created=True))
@@ -60,31 +64,46 @@ def test_extract_code_blocks():
 
 def test_plan_fork_panel_accepts_dicts_and_objects():
     # server endpoint returns dicts; in-process returns objects with .text/.score
-    d = text_of(render.plan_fork_panel([{"text": "do A", "score": 0.9},
-                                        {"text": "do B", "score": 0.1}]))
+    d = text_of(
+        render.plan_fork_panel([{"text": "do A", "score": 0.9}, {"text": "do B", "score": 0.1}])
+    )
     assert "do A" in d and "chosen" in d
 
     class C:
         def __init__(self, t, s):
             self.text, self.score = t, s
+
     o = text_of(render.plan_fork_panel([C("obj plan", 0.8)]))
     assert "obj plan" in o
 
 
 def test_chat_tool_renders_write_as_file_artifact():
-    out = text_of(render.chat_tool({
-        "name": "write_file",
-        "arguments": '{"path": "hello.py", "content": "print(\\"hi\\")\\nprint(\\"bye\\")"}',
-        "result": "wrote 2 lines"}))
+    out = text_of(
+        render.chat_tool(
+            {
+                "name": "write_file",
+                "arguments": '{"path": "hello.py", "content": "print(\\"hi\\")\\nprint(\\"bye\\")"}',
+                "result": "wrote 2 lines",
+            }
+        )
+    )
     assert "hello.py" in out and "wrote" in out
 
 
 # --- theme -----------------------------------------------------------------
 
+
 def test_themes_registered_and_built_from_palette():
     # the seven shipped themes are all present
-    for name in ("osaka-jade", "osaka-midnight", "sakura", "osaka-light",
-                 "gruvbox", "catppuccin-mocha", "catppuccin-macchiato"):
+    for name in (
+        "osaka-jade",
+        "osaka-midnight",
+        "sakura",
+        "osaka-light",
+        "gruvbox",
+        "catppuccin-mocha",
+        "catppuccin-macchiato",
+    ):
         assert name in render.THEMES
     t = tui_app._theme_from_palette(render.THEMES["osaka-jade"])
     assert t.name == "osaka-jade"
@@ -111,8 +130,9 @@ def test_set_palette_swaps_all_globals():
 
 def test_status_chip_and_borders_use_palette():
     # the preset chip is gold-on-ink now
-    chip = render.status_bar(preset="build", tier=3, glyphs=[], saved=0.0,
-                             deterministic=True, learn="off")
+    chip = render.status_bar(
+        preset="build", tier=3, glyphs=[], saved=0.0, deterministic=True, learn="off"
+    )
     assert render.GOLD in str(chip.spans[0].style) or render.GOLD in chip.style or True
     # render constants exist and are wired
     assert render.B_OK == render.JADE_DEEP
@@ -121,11 +141,15 @@ def test_status_chip_and_borders_use_palette():
 
 # --- plan-mode / final-answer helper (no full app run needed) --------------
 
+
 def test_final_answer_prefers_run_completed(tmp_path):
     log = EventLog(str(tmp_path / "t.db"))
     rid = log.create_run("plan something")
-    log.append(rid, MODEL_CALL, {"call_index": 0, "seed": 1,
-               "response": chat_response(content="step 1\nstep 2")})
+    log.append(
+        rid,
+        MODEL_CALL,
+        {"call_index": 0, "seed": 1, "response": chat_response(content="step 1\nstep 2")},
+    )
     log.append(rid, RUN_COMPLETED, {"answer": "# Plan\n1. step one\n2. step two"})
 
     # build an app instance just to exercise the helper (no mount/run)
@@ -142,12 +166,13 @@ def test_plan_instruction_is_path_agnostic_wrapper():
 
 # --- /context visualizer ---------------------------------------------------
 
+
 def test_context_breakdown_buckets_by_role():
     msgs = [
-        {"role": "system", "content": "s" * 4000},        # 1000 tok
-        {"role": "user", "content": "u" * 800},           # 200 tok
-        {"role": "assistant", "content": "a" * 12000},    # 3000 tok
-        {"role": "tool", "content": "t" * 8000},          # 2000 tok
+        {"role": "system", "content": "s" * 4000},  # 1000 tok
+        {"role": "user", "content": "u" * 800},  # 200 tok
+        {"role": "assistant", "content": "a" * 12000},  # 3000 tok
+        {"role": "tool", "content": "t" * 8000},  # 2000 tok
     ]
     bd = dict(render.context_breakdown(msgs))
     assert bd["system"] == 1000 and bd["task"] == 200
@@ -171,7 +196,7 @@ def test_ktok_humanizes():
 def test_context_panel_marks_compaction_and_percent():
     bd = [("system", 18000), ("task", 2000), ("assistant", 41000), ("tool I/O", 21000)]
     out = text_of(render.context_panel(bd, window=262144))
-    assert "context" in out and "(31%)" in out          # 82k / 262k
+    assert "context" in out and "(31%)" in out  # 82k / 262k
     assert "auto-compaction at 85%" in out and "┊" in out
     assert "system" in out and "tool I/O" in out
     # window unknown → no %, still shows usage
@@ -180,18 +205,27 @@ def test_context_panel_marks_compaction_and_percent():
 
 
 def test_status_bar_ctx_gauge():
-    bar = render.status_bar(preset="build", tier=3, glyphs=[], saved=0.0,
-                            deterministic=True, learn="off", ctx=("31%", 0.31))
+    bar = render.status_bar(
+        preset="build",
+        tier=3,
+        glyphs=[],
+        saved=0.0,
+        deterministic=True,
+        learn="off",
+        ctx=("31%", 0.31),
+    )
     assert "ctx" in text_of(bar) and "31%" in text_of(bar)
 
 
 # --- /effort shaping the agent build --------------------------------------
+
 
 def _bare_app(effort="medium"):
     from local_harness.agent.presets import get_preset
     from local_harness.inference.capabilities import Capabilities
     from local_harness.inference.client import OpenAICompatClient
     from mocks import MockLlamaCpp
+
     a = tui_app.HarnessApp.__new__(tui_app.HarnessApp)
     a._tool_registry = None
     a.use_guardrails = False
@@ -227,6 +261,7 @@ def test_effort_low_single_pass_brief():
 
 def test_effort_medium_is_the_unchanged_default():
     from local_harness.agent.presets import get_preset
+
     ag = _bare_app("medium")._build_agent()
     assert ag.policy is None  # no resampling by default
     assert ag.system_prompt == get_preset("build").system_prompt  # no extra suffix

@@ -77,8 +77,7 @@ print(json.dumps({"failed": failed, "ok": ok, "guard": guard}))
 
 @pytest.fixture(scope="module")
 def sweep():
-    r = subprocess.run([sys.executable, "-c", _SWEEP], capture_output=True,
-                       text=True, timeout=120)
+    r = subprocess.run([sys.executable, "-c", _SWEEP], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"sweep subprocess died:\n{r.stderr[-2000:]}"
     return json.loads(r.stdout.splitlines()[-1])
 
@@ -87,12 +86,14 @@ def test_entry_points_import_without_lens_extra(sweep):
     missing = [m for m in MUST_IMPORT if m not in sweep["ok"]]
     assert not missing, (
         f"base-install entry points failed to import: "
-        f"{ {m: sweep['failed'].get(m) for m in missing} }")
+        f"{ {m: sweep['failed'].get(m) for m in missing} }"
+    )
 
 
 def test_only_known_modules_need_lens_extra(sweep):
     offenders = {
-        mod: why for mod, why in sweep["failed"].items()
+        mod: why
+        for mod, why in sweep["failed"].items()
         if why in ("numpy", "gguf")
         and not mod.startswith(ALLOWED_LENS_ONLY[0])
         and mod not in ALLOWED_LENS_ONLY[1:]
@@ -100,7 +101,8 @@ def test_only_known_modules_need_lens_extra(sweep):
     assert not offenders, (
         f"modules newly requiring numpy/gguf at import time: {offenders}. "
         "Either lazy-import inside the function and guard the entry point "
-        "(see jlens.cli.run), or add to ALLOWED_LENS_ONLY consciously.")
+        "(see jlens.cli.run), or add to ALLOWED_LENS_ONLY consciously."
+    )
 
 
 def test_lens_cli_guard_message(sweep):

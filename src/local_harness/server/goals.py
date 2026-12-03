@@ -53,8 +53,14 @@ def equip_round_agent(agent, log, run_id: str, round_number: int):
     return agent
 
 
-async def drive_goal(manager, run_id: str, *, preset: str | None = None,
-                     code_mode: bool | None = None, task_opens_round_1: bool = False) -> None:
+async def drive_goal(
+    manager,
+    run_id: str,
+    *,
+    preset: str | None = None,
+    code_mode: bool | None = None,
+    task_opens_round_1: bool = False,
+) -> None:
     """Run the run's active goal until it stops.
 
     `task_opens_round_1`: the run was created for this goal with the kickoff
@@ -74,13 +80,18 @@ async def drive_goal(manager, run_id: str, *, preset: str | None = None,
         if d.action == "wait":
             # Only this loop starts rounds, and it waits for each one to end, so a
             # round without an end event is a bug. Stop instead of waiting forever.
-            log_status(log, run_id, PAUSED,
-                       f"round {d.round} ended without an end event", d.round)
+            log_status(log, run_id, PAUSED, f"round {d.round} ended without an end event", d.round)
             return
         goal = goal_state(events)
         if d.action == "round":
-            agent = await _round(manager, run_id, d, preset, code_mode,
-                                 opens_with_task=task_opens_round_1 and d.round == 1)
+            agent = await _round(
+                manager,
+                run_id,
+                d,
+                preset,
+                code_mode,
+                opens_with_task=task_opens_round_1 and d.round == 1,
+            )
             task_opens_round_1 = False
             if agent is None:
                 return
@@ -122,8 +133,9 @@ async def _round(manager, run_id: str, d: Decision, preset, code_mode, *, opens_
     return agent
 
 
-async def _judge(manager, run_id: str, goal: Goal, d: Decision, events, agent,
-                 preset, code_mode) -> bool:
+async def _judge(
+    manager, run_id: str, goal: Goal, d: Decision, events, agent, preset, code_mode
+) -> bool:
     """Ask the judge about round d.round and log its answer. On failure the goal
     pauses: decide() has no state for a judge that failed, so going on would
     only ask again."""
@@ -132,10 +144,16 @@ async def _judge(manager, run_id: str, goal: Goal, d: Decision, events, agent,
         if agent is None:
             agent = manager._agent_for(run_id, preset, code_mode)
         claim = (goal.rounds[-1].claim or {}).get("summary") or ""
-        body = judge_request(goal, d.round, d.mode, events,
-                             model=goal.judge_model or agent.model or agent.client.model,
-                             base_seed=agent.base_seed, server_grammar=agent.caps.grammar,
-                             claim_summary=claim)
+        body = judge_request(
+            goal,
+            d.round,
+            d.mode,
+            events,
+            model=goal.judge_model or agent.model or agent.client.model,
+            base_seed=agent.base_seed,
+            server_grammar=agent.caps.grammar,
+            claim_summary=claim,
+        )
         # Straight to the client, not through the agent: the judge's tokens
         # mustn't stream into the chat, and it gets no tools.
         response = await agent.client.chat_body(body)
@@ -157,6 +175,14 @@ async def _verify(manager, run_id: str, goal: Goal, d: Decision, agent) -> bool:
     except Exception as e:  # noqa: BLE001
         log_status(log, run_id, PAUSED, f"the verify command couldn't run: {_error(e)}", d.round)
         return False
-    log.append(run_id, GOAL_VERIFY, {"round": d.round, "command": goal.verify,
-                                     "exit_code": code, "output": output[-VERIFY_OUTPUT_CHARS:]})
+    log.append(
+        run_id,
+        GOAL_VERIFY,
+        {
+            "round": d.round,
+            "command": goal.verify,
+            "exit_code": code,
+            "output": output[-VERIFY_OUTPUT_CHARS:],
+        },
+    )
     return True

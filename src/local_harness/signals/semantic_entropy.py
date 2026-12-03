@@ -35,13 +35,13 @@ from ..tree.search.self_consistency import _normalize, collect_samples
 
 @dataclass
 class SemanticEntropyResult:
-    entropy: float            # nats, over meaning-clusters
-    normalized: float         # entropy / log(n_samples) ∈ [0,1] (0 = all agree)
+    entropy: float  # nats, over meaning-clusters
+    normalized: float  # entropy / log(n_samples) ∈ [0,1] (0 = all agree)
     n_samples: int
     n_clusters: int
-    consensus: str            # representative of the largest meaning-cluster
+    consensus: str  # representative of the largest meaning-cluster
     clusters: list[list[str]] = field(default_factory=list)
-    judged: bool = True       # False if any pair fell back to lexical equality
+    judged: bool = True  # False if any pair fell back to lexical equality
 
     def to_dict(self) -> dict:
         return {
@@ -74,34 +74,39 @@ def _verdict_yes(text: str) -> bool:
     return bool(hits) and hits[-1] == "yes"
 
 
-async def _entails(client: OpenAICompatClient, question: str, premise: str,
-                   hypothesis: str) -> bool:
+async def _entails(
+    client: OpenAICompatClient, question: str, premise: str, hypothesis: str
+) -> bool:
     msgs = [
         Message(role="system", content=_ENTAIL_SYS),
-        Message(role="user", content=(
-            f"Question: {question}\n"
-            f"Answer A: {premise}\n"
-            f"Answer B: {hypothesis}\n"
-            "Does Answer A convey the same information as Answer B for this question? "
-            "Reply yes or no.")),
+        Message(
+            role="user",
+            content=(
+                f"Question: {question}\n"
+                f"Answer A: {premise}\n"
+                f"Answer B: {hypothesis}\n"
+                "Does Answer A convey the same information as Answer B for this question? "
+                "Reply yes or no."
+            ),
+        ),
     ]
     # Deterministic + seeded so the uncertainty estimate is itself reproducible.
-    r = await client.chat(GenerationRequest(
-        messages=msgs, sampling=SamplingParams(temperature=0.0, seed=7)))
+    r = await client.chat(
+        GenerationRequest(messages=msgs, sampling=SamplingParams(temperature=0.0, seed=7))
+    )
     msg = r.raw["choices"][0].get("message", {})
-    text = (msg.get("content") or msg.get("reasoning_content")
-            or msg.get("reasoning") or "")
+    text = msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or ""
     return _verdict_yes(text)
 
 
 async def _equivalent(client: OpenAICompatClient, question: str, a: str, b: str) -> bool:
     """Bidirectional entailment (Farquhar's semantic-equivalence relation)."""
-    return (await _entails(client, question, a, b)
-            and await _entails(client, question, b, a))
+    return await _entails(client, question, a, b) and await _entails(client, question, b, a)
 
 
-async def _cluster(client: OpenAICompatClient, question: str,
-                   samples: list[str]) -> tuple[list[list[str]], bool]:
+async def _cluster(
+    client: OpenAICompatClient, question: str, samples: list[str]
+) -> tuple[list[list[str]], bool]:
     clusters: list[list[str]] = []
     reps: list[str] = []
     judged = True
@@ -151,5 +156,11 @@ async def semantic_entropy(
     normalized = entropy / math.log(total) if total > 1 else 0.0
     consensus = max(clusters, key=len)[0]
     return SemanticEntropyResult(
-        entropy=entropy, normalized=normalized, n_samples=total,
-        n_clusters=len(clusters), consensus=consensus, clusters=clusters, judged=judged)
+        entropy=entropy,
+        normalized=normalized,
+        n_samples=total,
+        n_clusters=len(clusters),
+        consensus=consensus,
+        clusters=clusters,
+        judged=judged,
+    )

@@ -36,9 +36,14 @@ class MCPClient:
         return resp.get("result", {}) or {}
 
     async def initialize(self) -> dict[str, Any]:
-        return await self._rpc("initialize", {
-            "protocolVersion": "2024-11-05", "capabilities": {},
-            "clientInfo": {"name": "local_harness", "version": "0.1"}})
+        return await self._rpc(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "local_harness", "version": "0.1"},
+            },
+        )
 
     async def list_tools(self) -> list[dict[str, Any]]:
         return (await self._rpc("tools/list")).get("tools", [])
@@ -66,15 +71,18 @@ async def register_mcp(registry, client: MCPClient, *, namespace: str = "") -> l
         def make_fn(_name: str):
             async def fn(**kwargs):
                 return await client.call_tool(_name, kwargs)
+
             return fn
 
         reg_name = f"{namespace}.{tool_name}" if namespace else tool_name
-        registry.register(Tool(
-            name=reg_name,
-            description=spec.get("description", ""),
-            parameters=spec.get("inputSchema") or {"type": "object", "properties": {}},
-            fn=make_fn(tool_name),
-        ))
+        registry.register(
+            Tool(
+                name=reg_name,
+                description=spec.get("description", ""),
+                parameters=spec.get("inputSchema") or {"type": "object", "properties": {}},
+                fn=make_fn(tool_name),
+            )
+        )
         names.append(reg_name)
     return names
 
@@ -95,7 +103,8 @@ def http_transport(url: str, token: str | None = None, transport=None) -> Transp
             if resp.status_code == 401:
                 raise MCPError(
                     f"MCP server {url} requires authentication (401). Provide a token via "
-                    "the 'token' or 'token_env' field in your --tools config.")
+                    "the 'token' or 'token_env' field in your --tools config."
+                )
             resp.raise_for_status()
             return resp.json()
 
@@ -111,7 +120,8 @@ def stdio_transport(command: list[str]) -> Transport:
         proc = state.get("proc")
         if proc is None:
             proc = await asyncio.create_subprocess_exec(
-                *command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+                *command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE
+            )
             state["proc"] = proc
         proc.stdin.write((json.dumps(request) + "\n").encode())
         await proc.stdin.drain()

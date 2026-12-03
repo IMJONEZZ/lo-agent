@@ -33,8 +33,10 @@ class MemoryFile:
         line = line.strip()
         new = (cur + "\n" + line) if cur else line
         if len(new) > self.limit:
-            return (f"error: {self.title} is full ({len(new)}/{self.limit} chars). "
-                    "Remove or merge entries before adding.")
+            return (
+                f"error: {self.title} is full ({len(new)}/{self.limit} chars). "
+                "Remove or merge entries before adding."
+            )
         self._write(new)
         return "ok"
 
@@ -67,14 +69,20 @@ class Notebook:
     # when an AGENTS.md explicitly imports it with an `@CLAUDE.md` reference.
     REPO_INSTRUCTION_CAP = 4000
 
-    def __init__(self, memory_dir: str | Path, project_dir: str | Path | None = None,
-                 repo_dir: str | Path | None = None):
+    def __init__(
+        self,
+        memory_dir: str | Path,
+        project_dir: str | Path | None = None,
+        repo_dir: str | Path | None = None,
+    ):
         d = Path(memory_dir)
-        self.user = MemoryFile(d / "USER.md", "USER.md", limit=1375)        # ~500 tok
+        self.user = MemoryFile(d / "USER.md", "USER.md", limit=1375)  # ~500 tok
         self.memory = MemoryFile(d / "MEMORY.md", "MEMORY.md", limit=2200)  # ~800 tok
         self.project: MemoryFile | None = (
             MemoryFile(Path(project_dir) / "PROJECT.md", "PROJECT.md", limit=2200)
-            if project_dir else None)
+            if project_dir
+            else None
+        )
         # Where to look for AGENTS.md (defaults to cwd). None disables the scope.
         self.repo_dir: Path | None = Path(repo_dir) if repo_dir else Path.cwd()
 
@@ -171,21 +179,29 @@ def memory_tool(notebook: Notebook) -> Tool:
     targets = ["memory", "user"] + (["project"] if notebook.project is not None else [])
     return Tool(
         name="memory",
-        description=("Edit your durable memory. action=add/replace/remove; "
-                     "target='memory' (global facts/conventions/lessons), 'user' (user prefs), "
-                     "or 'project' (specifics of THIS codebase). "
-                     "No auto-compaction — if full, remove/merge first."),
-        parameters={"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["add", "replace", "remove"]},
-            "text": {"type": "string"},
-            "target": {"type": "string", "enum": targets},
-            "old_text": {"type": "string", "description": "for replace/remove"}},
-            "required": ["action", "text"]},
-        fn=memory)
+        description=(
+            "Edit your durable memory. action=add/replace/remove; "
+            "target='memory' (global facts/conventions/lessons), 'user' (user prefs), "
+            "or 'project' (specifics of THIS codebase). "
+            "No auto-compaction — if full, remove/merge first."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["add", "replace", "remove"]},
+                "text": {"type": "string"},
+                "target": {"type": "string", "enum": targets},
+                "old_text": {"type": "string", "description": "for replace/remove"},
+            },
+            "required": ["action", "text"],
+        },
+        fn=memory,
+    )
 
 
 def session_search_tool(memory) -> Tool:
     """memory: an agent.memory.Memory (FTS5 over past sessions/lessons)."""
+
     def session_search(query: str, limit: int = 5) -> str:
         hits = memory.recall(query, limit=limit)
         if not hits:
@@ -195,7 +211,10 @@ def session_search_tool(memory) -> Tool:
     return Tool(
         name="session_search",
         description="Search your past sessions and lessons (full-text) for relevant prior context.",
-        parameters={"type": "object", "properties": {
-            "query": {"type": "string"}, "limit": {"type": "integer"}},
-            "required": ["query"]},
-        fn=session_search)
+        parameters={
+            "type": "object",
+            "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+            "required": ["query"],
+        },
+        fn=session_search,
+    )

@@ -90,13 +90,9 @@ async def cmd_lora(args) -> None:
         print(f"LoRA hot-swap: {caps.lora_mode}")
         if caps.lora_mode == "llamacpp":
             if not caps.lora_adapters:
-                print(
-                    "  no adapters preloaded — start llama-server with --lora <file.gguf>"
-                )
+                print("  no adapters preloaded — start llama-server with --lora <file.gguf>")
             for a in caps.lora_adapters:
-                print(
-                    f"  id {a.get('id')}  scale {a.get('scale', 1.0)}  {a.get('path', '')}"
-                )
+                print(f"  id {a.get('id')}  scale {a.get('scale', 1.0)}  {a.get('path', '')}")
         elif caps.lora_mode == "vllm":
             print("  served models/adapters (request model=<name> to use one):")
             for m in await client.list_models():
@@ -110,6 +106,7 @@ async def cmd_lora(args) -> None:
 def cmd_lens(args) -> None:
     """Jacobian lens (Rung 6: activations over HTTP). Dispatches to jlens.cli."""
     from ..jlens.cli import run
+
     run(args)
 
 
@@ -166,11 +163,7 @@ async def cmd_bench(args) -> None:
             n=args.n,
             batch_invariance=not args.no_batch_invariance,
         )
-        print(
-            format_report(
-                results, model=client.model, server=caps.server, tier=caps.tier()
-            )
-        )
+        print(format_report(results, model=client.model, server=caps.server, tier=caps.tier()))
 
 
 def _guardrails_factory(args, tools: ToolRegistry):
@@ -190,9 +183,7 @@ def _guardrails_factory(args, tools: ToolRegistry):
         SEND_MESSAGE_NAME,
         RUN_CODE_NAME,
     ]
-    return lambda: Guardrails(
-        tool_names=names, required_steps=required, terminal_tools=terminal
-    )
+    return lambda: Guardrails(tool_names=names, required_steps=required, terminal_tools=terminal)
 
 
 def _make_agent(args, client, caps, log, sandbox=None, on_compact=None) -> Agent:
@@ -232,9 +223,7 @@ def _cli_status(log, run_id, caps, t0, *, tool=None, spin=None):
         body = calls[-1].payload.get("request_body") or {}
         used = render.context_used(body.get("messages") or [], body.get("tools"))
         w = caps.context_window
-        ctx = (
-            (f"{round(used / w * 100)}%", used / w) if w else (render._ktok(used), None)
-        )
+        ctx = (f"{round(used / w * 100)}%", used / w) if w else (render._ktok(used), None)
     tin = tout = 0
     for ev in calls:
         a, b = render.tokens_of(ev.payload)
@@ -275,9 +264,7 @@ async def cmd_run(args) -> None:
     except SandboxUnavailable as e:
         raise SystemExit(f"✗ {e}")
     if sandbox.kind != "host":
-        print(
-            f"⛨ tools run inside a {sandbox.kind} sandbox (workdir mounted, host isolated)"
-        )
+        print(f"⛨ tools run inside a {sandbox.kind} sandbox (workdir mounted, host isolated)")
     result = None
     log = caps = run_id = t0 = None
     try:
@@ -310,16 +297,12 @@ async def cmd_run(args) -> None:
                 from rich.console import Console
                 from rich.live import Live
 
-                with Live(
-                    console=Console(), refresh_per_second=8, transient=True
-                ) as live:
+                with Live(console=Console(), refresh_per_second=8, transient=True) as live:
 
                     async def _refresh(spin=0):
                         while True:
                             live.update(
-                                _cli_status(
-                                    log, run_id, caps, t0, tool=state["tool"], spin=spin
-                                )
+                                _cli_status(log, run_id, caps, t0, tool=state["tool"], spin=spin)
                             )
                             spin += 1
                             await aio.sleep(0.15)
@@ -350,9 +333,7 @@ async def cmd_resume(args) -> None:
         caps = await probe(client)
         agent = _make_agent(args, client, caps, EventLog(args.db))
         result = await agent.resume(args.run_id)
-        print(
-            f"[run {result.run_id}] {result.status} after {result.model_calls} model calls"
-        )
+        print(f"[run {result.run_id}] {result.status} after {result.model_calls} model calls")
         print(result.answer)
 
 
@@ -363,8 +344,10 @@ async def cmd_replay(args) -> None:
         log = EventLog(args.db)
         busy = await busy_slots(client)
         if busy:
-            print(f"warning: the server is working on {busy} other request(s). It batches "
-                  "them with the replay, which changes the numbers, so it may not match.")
+            print(
+                f"warning: the server is working on {busy} other request(s). It batches "
+                "them with the replay, which changes the numbers, so it may not match."
+            )
         report = await replay_run(log, args.run_id, client)
         print(report.summary())
         raise SystemExit(0 if report.identical else 2)
@@ -396,9 +379,7 @@ async def cmd_replay_tuned(args) -> None:
             system_prompt=args.instruction,
             seed=args.seed,
         )
-        report = await replay_tuned(
-            log, args.run_id, client, caps, iv, fork_index=args.fork
-        )
+        report = await replay_tuned(log, args.run_id, client, caps, iv, fork_index=args.fork)
         print(report.summary())
 
 
@@ -411,9 +392,7 @@ async def cmd_skill(args) -> None:
         names = registry.names()
         if not names:
             print(f"no skills found in {registry.skill_dir}")
-            print(
-                "add .toml skill files there, or point --skills-dir / LO_SKILLS elsewhere"
-            )
+            print("add .toml skill files there, or point --skills-dir / LO_SKILLS elsewhere")
             return
         for name in names:
             print(f"{name:<20} {registry.get(name).description}")
@@ -421,9 +400,7 @@ async def cmd_skill(args) -> None:
     skill = registry.get(args.skill_name)  # validate before touching the network
     async with await _client(args) as client:
         caps = await probe(client)
-        result = await generate_with_skill(
-            client, caps, skill, args.prompt or "", seed=args.seed
-        )
+        result = await generate_with_skill(client, caps, skill, args.prompt or "", seed=args.seed)
         grammar_status = result.plan.status_of("grammar")
         print(
             f"[{skill.name}] valid={result.valid} attempts={result.attempts} "
@@ -458,9 +435,7 @@ async def cmd_background(args) -> None:
         if getattr(args, "autonomous_actions", False):
             from ..background import propose_actions
 
-            proposed = await propose_actions(
-                log, client, args.drafts_dir, limit=args.limit
-            )
+            proposed = await propose_actions(log, client, args.drafts_dir, limit=args.limit)
     drafts = induce_skills(log, args.drafts_dir)
     print(
         f"consolidated {n_episodes} episodes, {n_lessons} lessons, {len(skill_docs)} skill docs"
@@ -581,9 +556,7 @@ def _parse_since(text: str) -> float:
     try:
         return datetime.fromisoformat(text).timestamp()
     except ValueError:
-        raise SystemExit(
-            f"--since wants 45m / 2h / 3d / 1w or an ISO date, not {text!r}"
-        )
+        raise SystemExit(f"--since wants 45m / 2h / 3d / 1w or an ISO date, not {text!r}")
 
 
 def cmd_runs(args) -> None:
@@ -595,30 +568,29 @@ def cmd_runs(args) -> None:
         rows = [r for r in rows if r.status == args.status]
     if args.search:
         needle = args.search.lower()
-        rows = [
-            r for r in rows
-            if needle in (r.title or "").lower() or needle in r.task.lower()
-        ]
+        rows = [r for r in rows if needle in (r.title or "").lower() or needle in r.task.lower()]
     if args.since:
         cutoff = _parse_since(args.since)
         rows = [r for r in rows if r.created_at >= cutoff]
     if args.limit:
-        rows = rows[-args.limit:]
+        rows = rows[-args.limit :]
     if args.json:
-        print(json.dumps(
-            [
-                {
-                    "run_id": r.run_id,
-                    "status": r.status,
-                    "title": r.title,
-                    "task": r.task,
-                    "created_at": r.created_at,
-                    "events": log.event_count(r.run_id),
-                }
-                for r in rows
-            ],
-            indent=2,
-        ))
+        print(
+            json.dumps(
+                [
+                    {
+                        "run_id": r.run_id,
+                        "status": r.status,
+                        "title": r.title,
+                        "task": r.task,
+                        "created_at": r.created_at,
+                        "events": log.event_count(r.run_id),
+                    }
+                    for r in rows
+                ],
+                indent=2,
+            )
+        )
         return
     width = shutil.get_terminal_size((100, 24)).columns
     for r in rows:
@@ -639,9 +611,7 @@ def cmd_config(args) -> None:
             print(f"{k} = {json.dumps(cfg[k])}")
         return
     if not args.key or args.key not in _CONFIG_KEYS:
-        raise SystemExit(
-            f"unknown key {args.key!r} — one of: {', '.join(_CONFIG_KEYS)}"
-        )
+        raise SystemExit(f"unknown key {args.key!r} — one of: {', '.join(_CONFIG_KEYS)}")
     if args.action == "get":
         print(json.dumps(cfg.get(args.key)))
         return
@@ -650,9 +620,7 @@ def cmd_config(args) -> None:
     else:  # set
         if args.value is None:
             raise SystemExit("usage: lo config set <key> <value>")
-        cfg[args.key] = {"true": True, "false": False}.get(
-            args.value.lower(), args.value
-        )
+        cfg[args.key] = {"true": True, "false": False}.get(args.value.lower(), args.value)
     os.makedirs(os.path.dirname(_CONFIG_PATH), exist_ok=True)
     with open(_CONFIG_PATH, "w") as f:
         json.dump(cfg, f, indent=2)
@@ -669,8 +637,9 @@ async def cmd_doctor(args) -> None:
 
     failures = 0
 
-    def report(ok: bool, name: str, detail: str, fix: str | None = None,
-               required: bool = True) -> None:
+    def report(
+        ok: bool, name: str, detail: str, fix: str | None = None, required: bool = True
+    ) -> None:
         nonlocal failures
         mark = "✓" if ok else ("✗" if required else "–")
         print(f"  {mark} {name:<16} {detail}")
@@ -686,8 +655,7 @@ async def cmd_doctor(args) -> None:
                 json.load(f)
             report(True, "config", _CONFIG_PATH)
         except Exception as e:
-            report(False, "config", f"unparseable: {e}",
-                   f"fix or delete {_CONFIG_PATH}")
+            report(False, "config", f"unparseable: {e}", f"fix or delete {_CONFIG_PATH}")
     else:
         report(True, "config", "none (builtin defaults apply)")
 
@@ -700,44 +668,62 @@ async def cmd_doctor(args) -> None:
         upstream_ok = True
         report(True, "upstream", f"{args.url} is up")
     except Exception as e:
-        report(False, "upstream", f"{args.url} unreachable ({type(e).__name__})",
-               "start llama.cpp/vLLM there, `lo config set url <URL>`, "
-               "or `lo quickstart` to auto-find one")
+        report(
+            False,
+            "upstream",
+            f"{args.url} unreachable ({type(e).__name__})",
+            "start llama.cpp/vLLM there, `lo config set url <URL>`, "
+            "or `lo quickstart` to auto-find one",
+        )
 
     if upstream_ok:
         if args.model or models:
             listed = ", ".join(models[:3]) + ("…" if len(models) > 3 else "")
             report(True, "model", args.model or f"{len(models)} on server: {listed}")
         else:
-            report(False, "model", "server lists no models",
-                   "load a model, or pass --model / `lo config set model <name>`")
+            report(
+                False,
+                "model",
+                "server lists no models",
+                "load a model, or pass --model / `lo config set model <name>`",
+            )
     if upstream_ok and (args.model or models):
         try:
             async with await _client(args) as client:
                 caps = await probe(client)
             report(True, "capabilities", f"tier {caps.tier()} ({caps.server})")
         except Exception as e:
-            report(False, "capabilities", f"probe failed: {type(e).__name__}: {e}",
-                   "the server lists models but chat completions fail — check it "
-                   "serves the OpenAI chat API", required=False)
+            report(
+                False,
+                "capabilities",
+                f"probe failed: {type(e).__name__}: {e}",
+                "the server lists models but chat completions fail — check it "
+                "serves the OpenAI chat API",
+                required=False,
+            )
 
     try:
         log = EventLog(args.db)
         n = len(log.runs())
         mode = log.journal_mode
         log.close()
-        report(True, "event log",
-               f"{log.path} writable · {n} runs · journal {mode} · "
-               f"sqlite {sqlite3.sqlite_version}")
+        report(
+            True,
+            "event log",
+            f"{log.path} writable · {n} runs · journal {mode} · "
+            f"sqlite {sqlite3.sqlite_version}",
+        )
         if mode.lower() != "wal":
             # Not fatal — but it means the fs refused WAL, which is the same
             # condition that used to show up as "disk I/O error" mid-session.
-            report(False, "event log journal",
-                   f"{mode} (not WAL) — this filesystem can't host SQLite's "
-                   "shared-memory index",
-                   "the db is probably on a network or synced volume; move it to "
-                   "a local disk with `lo config set db ~/.lo/lo.db`",
-                   required=False)
+            report(
+                False,
+                "event log journal",
+                f"{mode} (not WAL) — this filesystem can't host SQLite's " "shared-memory index",
+                "the db is probably on a network or synced volume; move it to "
+                "a local disk with `lo config set db ~/.lo/lo.db`",
+                required=False,
+            )
     except Exception as e:
         if isinstance(e, sqlite3.Error):  # keep the explanation aligned under ↳
             fix = "\n      ".join(explain_db_error(e, args.db).splitlines()[1:])
@@ -748,9 +734,14 @@ async def cmd_doctor(args) -> None:
     from .. import debuglog
 
     path = debuglog.log_path()
-    report(path.exists(), "debug log", str(path),
-           "runs once you've used lo with logging on (LO_LOG_LEVEL=off disables "
-           "it) — attach it to bug reports", required=False)
+    report(
+        path.exists(),
+        "debug log",
+        str(path),
+        "runs once you've used lo with logging on (LO_LOG_LEVEL=off disables "
+        "it) — attach it to bug reports",
+        required=False,
+    )
 
     kvm = Path("/dev/kvm").exists()
     msb = bool(shutil.which("msb"))
@@ -761,9 +752,13 @@ async def cmd_doctor(args) -> None:
     except Exception:
         sdk = False
     ready = kvm and msb and sdk
-    report(ready, "microVM sandbox",
-           "ready" if ready else "not installed (bash tools run on the host)",
-           "optional — `lo sandbox install` for isolation", required=False)
+    report(
+        ready,
+        "microVM sandbox",
+        "ready" if ready else "not installed (bash tools run on the host)",
+        "optional — `lo sandbox install` for isolation",
+        required=False,
+    )
 
     print("\n  all good" if failures == 0 else f"\n  {failures} problem(s) found")
     if failures:
@@ -775,14 +770,9 @@ def cmd_completion(args) -> None:
     never goes stale. Install: eval \"$(lo completion bash)\" in ~/.bashrc (zsh:
     ~/.zshrc; fish: lo completion fish > ~/.config/fish/completions/lo.fish)."""
     parser = build_parser()
-    spa = next(
-        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
-    )
+    spa = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
     flags = {
-        name: sorted({
-            o for act in sp._actions for o in act.option_strings
-            if o.startswith("--")
-        })
+        name: sorted({o for act in sp._actions for o in act.option_strings if o.startswith("--")})
         for name, sp in spa.choices.items()
     }
     helps = {ca.dest: (ca.help or "").replace("'", "") for ca in spa._choices_actions}
@@ -805,12 +795,8 @@ _lo_complete() {{
 }}
 complete -o default -F _lo_complete lo""")
     elif args.shell == "zsh":
-        cmds = "\n".join(
-            f"    '{name}:{helps.get(name, '')}'" for name in flags
-        )
-        cases = "\n".join(
-            f"    {name}) compadd -- {' '.join(fl)};;" for name, fl in flags.items()
-        )
+        cmds = "\n".join(f"    '{name}:{helps.get(name, '')}'" for name in flags)
+        cases = "\n".join(f"    {name}) compadd -- {' '.join(fl)};;" for name, fl in flags.items())
         print(f"""# lo zsh completion — eval "$(lo completion zsh)"
 _lo() {{
   local -a _lo_cmds
@@ -826,14 +812,13 @@ _lo() {{
 }}
 compdef _lo lo""")
     else:  # fish
-        lines = ["# lo fish completion — lo completion fish > "
-                 "~/.config/fish/completions/lo.fish",
-                 "complete -c lo -f"]
+        lines = [
+            "# lo fish completion — lo completion fish > " "~/.config/fish/completions/lo.fish",
+            "complete -c lo -f",
+        ]
         for name in flags:
             desc = helps.get(name, "").replace('"', "")
-            lines.append(
-                f'complete -c lo -n "__fish_use_subcommand" -a {name} -d "{desc}"'
-            )
+            lines.append(f'complete -c lo -n "__fish_use_subcommand" -a {name} -d "{desc}"')
             for f in flags[name]:
                 lines.append(
                     f'complete -c lo -n "__fish_seen_subcommand_from {name}" '
@@ -855,9 +840,11 @@ def cmd_diff(args) -> None:
         if log.run(rid) is None:
             raise SystemExit(f"no such run: {rid}")
         sides.append(transcript_markdown(log, rid).splitlines())
-    lines = list(difflib.unified_diff(
-        sides[0], sides[1], fromfile=args.run_a, tofile=args.run_b, lineterm=""
-    ))
+    lines = list(
+        difflib.unified_diff(
+            sides[0], sides[1], fromfile=args.run_a, tofile=args.run_b, lineterm=""
+        )
+    )
     if not lines:
         print(f"runs {args.run_a[:8]} and {args.run_b[:8]} have identical transcripts")
         return
@@ -948,21 +935,15 @@ def cmd_rewind(args) -> None:
         points = log.rewind_points(args.run_id)
         if not points:
             raise SystemExit("nothing to rewind in this run yet")
-        print(
-            f"rewind points for {args.run_id[:8]} (use: lo rewind {args.run_id} --seq <N>):"
-        )
+        print(f"rewind points for {args.run_id[:8]} (use: lo rewind {args.run_id} --seq <N>):")
         for seq, kind, preview in points:
-            label = (
-                "the original answer" if kind == "answer" else f"follow-up: {preview}"
-            )
+            label = "the original answer" if kind == "answer" else f"follow-up: {preview}"
             print(f"  seq {seq:>3}  ✂ {label}")
         return
     archive_id = log.rewind(args.run_id, args.seq)
     if archive_id is None:
         raise SystemExit(f"nothing at or after seq {args.seq}")
-    print(
-        f"rewound {args.run_id[:8]} to before seq {args.seq}; tail archived as {archive_id}"
-    )
+    print(f"rewound {args.run_id[:8]} to before seq {args.seq}; tail archived as {archive_id}")
 
 
 async def cmd_context(args) -> None:
@@ -1090,9 +1071,7 @@ def _build_session_app(
             except Exception:
                 pass
         try:
-            client = (client_factory or OpenAICompatClient)(
-                state["url"], state["model"]
-            )
+            client = (client_factory or OpenAICompatClient)(state["url"], state["model"])
             # Reachability first: probe() tolerates missing endpoints by design,
             # so a dead host would otherwise "probe" fine as a generic tier.
             await client.get("/v1/models")
@@ -1120,12 +1099,8 @@ def _build_session_app(
             "error": state.get("error"),
         }
 
-    manager = SessionManager(
-        bus, factory, interactive_permissions=interactive_permissions
-    )
-    return create_server_app(
-        manager, health=health, on_startup=startup, connect=connect_upstream
-    )
+    manager = SessionManager(bus, factory, interactive_permissions=interactive_permissions)
+    return create_server_app(manager, health=health, on_startup=startup, connect=connect_upstream)
 
 
 _WILDCARD = ("0.0.0.0", "::", "")
@@ -1158,8 +1133,7 @@ def _serve_banner(host: str, port: int) -> list[str]:
     if host in _WILDCARD:
         ip = _lan_ip() or "<this machine's LAN ip>"
         lines.append(
-            f"  on your phone: http://{ip}:{port}  "
-            "— same wifi, then 'add to home screen'"
+            f"  on your phone: http://{ip}:{port}  " "— same wifi, then 'add to home screen'"
         )
     elif host in _LOOPBACK:
         lines.append("  phone or tablet? re-run with --host 0.0.0.0 to reach it over the LAN")
@@ -1212,9 +1186,7 @@ async def cmd_simulate(args) -> None:
     elif args.scenario in SCENARIOS:
         names = [args.scenario]
     else:
-        raise SystemExit(
-            f"✗ unknown journey {args.scenario!r} — `lo simulate list` to enumerate"
-        )
+        raise SystemExit(f"✗ unknown journey {args.scenario!r} — `lo simulate list` to enumerate")
 
     failed: list[str] = []
     for name in names:
@@ -1236,9 +1208,7 @@ async def cmd_simulate(args) -> None:
         print(f"▶ {name} — {scenario.description}")
         try:
             if not await driver.boot("local_harness", timeout=90):
-                raise ScenarioFailure(
-                    name, Step(label="boot"), "TUI never booted", driver.dump()
-                )
+                raise ScenarioFailure(name, Step(label="boot"), "TUI never booted", driver.dump())
             await run_scenario(
                 driver,
                 scenario,
@@ -1326,9 +1296,7 @@ def cmd_tail(args) -> None:
             if not run_id:
                 raise SystemExit("give a run_id to follow, or --task to start one")
             etype = None
-            async with c.stream(
-                "GET", f"{base}/session/{run_id}/events?replay=1&once=1"
-            ) as resp:
+            async with c.stream("GET", f"{base}/session/{run_id}/events?replay=1&once=1") as resp:
                 resp.raise_for_status()
                 async for line in resp.aiter_lines():
                     if line.startswith("event:"):
@@ -1422,10 +1390,7 @@ def cmd_daemon(args) -> None:
     if shutil.which("tmux") is None:
         raise SystemExit("tmux not found — install tmux, or run `lo serve` directly.")
     s = _DAEMON_SESSION
-    alive = (
-        subprocess.run(["tmux", "has-session", "-t", s], capture_output=True).returncode
-        == 0
-    )
+    alive = subprocess.run(["tmux", "has-session", "-t", s], capture_output=True).returncode == 0
 
     if args.action == "start":
         if alive:
@@ -1464,9 +1429,7 @@ def cmd_daemon(args) -> None:
         print(f"lo daemon started (tmux '{s}') → http://{shown}:{args.port}")
         for line in _serve_banner(args.host, args.port)[1:]:
             print(line)
-        print(
-            f"  attach: tmux attach -t {s}  ·  logs: lo daemon logs  ·  stop: lo daemon stop"
-        )
+        print(f"  attach: tmux attach -t {s}  ·  logs: lo daemon logs  ·  stop: lo daemon stop")
     elif args.action == "stop":
         r = subprocess.run(["tmux", "kill-session", "-t", s], capture_output=True)
         print("daemon stopped." if r.returncode == 0 else f"no running daemon ('{s}').")
@@ -1478,9 +1441,7 @@ def cmd_daemon(args) -> None:
         try:
             h = httpx.get(f"http://{args.host}:{args.port}/health", timeout=3).json()
             caps = h.get("capabilities") or {}
-            print(
-                f"  health: {h.get('status')} · model {h.get('model')} · tier {caps.get('tier')}"
-            )
+            print(f"  health: {h.get('status')} · model {h.get('model')} · tier {caps.get('tier')}")
         except Exception as e:  # noqa: BLE001
             print(f"  (server not answering /health yet: {e})")
     elif args.action == "logs":
@@ -1496,9 +1457,7 @@ def cmd_daemon(args) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="lo")
-    parser.add_argument(
-        "--version", action="version", version=f"%(prog)s {_version()}"
-    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("quickstart", help="auto-find a local server and launch the TUI")
@@ -1533,17 +1492,27 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(p)
 
     # --- lens (Rung 6: activations) ---
-    p = sub.add_parser("lens", help="Jacobian lens: read/steer the residual stream (Tier 4 over HTTP)")
+    p = sub.add_parser(
+        "lens", help="Jacobian lens: read/steer the residual stream (Tier 4 over HTTP)"
+    )
     lsub = p.add_subparsers(dest="lens_action", required=True)
     up = lsub.add_parser("up", help="build+start the sidecar and lens service ON THIS box")
     up.add_argument("--model", default=None, help="model GGUF path")
-    up.add_argument("--llama-server", default=None, help="read the GGUF from a running server's /props")
-    up.add_argument("--model-name", default=None, help="model name to scan for (LM Studio/Ollama stores)")
-    up.add_argument("--lens", default=None, help="lens GGUF (default: auto-discover, else identity/logit lens)")
+    up.add_argument(
+        "--llama-server", default=None, help="read the GGUF from a running server's /props"
+    )
+    up.add_argument(
+        "--model-name", default=None, help="model name to scan for (LM Studio/Ollama stores)"
+    )
+    up.add_argument(
+        "--lens", default=None, help="lens GGUF (default: auto-discover, else identity/logit lens)"
+    )
     up.add_argument("--host", default="127.0.0.1")
     up.add_argument("--service-port", type=int, default=8092)
     up.add_argument("--sidecar-port", type=int, default=8091)
-    up.add_argument("--sidecar-bin", default=None, help="path to jlens-server (else built on demand)")
+    up.add_argument(
+        "--sidecar-bin", default=None, help="path to jlens-server (else built on demand)"
+    )
     up.add_argument("--llama-dir", default=None, help="llama.cpp checkout to build against")
     up.add_argument("--ctx-size", type=int, default=4096)
     up.add_argument("--chunk", type=int, default=256)
@@ -1551,15 +1520,33 @@ def build_parser() -> argparse.ArgumentParser:
     up.add_argument("--threads", type=int, default=0)
     up.add_argument("--jobs", type=int, default=None)
     up.add_argument("--no-build", action="store_true", help="fail if no binary instead of building")
-    up.add_argument("--detach", "-d", action="store_true",
-                    help="run in the background, surviving this terminal (stop with `lo lens down`)")
-    up.add_argument("--detach-wait", type=float, default=900.0,
-                    help="seconds to wait for a detached service to report healthy")
-    down = lsub.add_parser("down", help="stop the sidecar + lens service started by `up` ON THIS box")
-    down.add_argument("--service-port", type=int, default=None, help="override the recorded service port")
-    down.add_argument("--sidecar-port", type=int, default=None, help="override the recorded sidecar port")
-    down.add_argument("--timeout", type=float, default=10.0, help="seconds to wait for SIGTERM before SIGKILL")
-    down.add_argument("--force", action="store_true", help="also stop a sidecar `up` reused rather than started")
+    up.add_argument(
+        "--detach",
+        "-d",
+        action="store_true",
+        help="run in the background, surviving this terminal (stop with `lo lens down`)",
+    )
+    up.add_argument(
+        "--detach-wait",
+        type=float,
+        default=900.0,
+        help="seconds to wait for a detached service to report healthy",
+    )
+    down = lsub.add_parser(
+        "down", help="stop the sidecar + lens service started by `up` ON THIS box"
+    )
+    down.add_argument(
+        "--service-port", type=int, default=None, help="override the recorded service port"
+    )
+    down.add_argument(
+        "--sidecar-port", type=int, default=None, help="override the recorded sidecar port"
+    )
+    down.add_argument(
+        "--timeout", type=float, default=10.0, help="seconds to wait for SIGTERM before SIGKILL"
+    )
+    down.add_argument(
+        "--force", action="store_true", help="also stop a sidecar `up` reused rather than started"
+    )
     doc = lsub.add_parser("doctor", help="explain setup + check a configured lens_url")
     doc.add_argument("--lens-url", default=_opt("lens_url", "LO_LENS_URL", "") or None)
     st = lsub.add_parser("status", help="print the lens service's props")
@@ -1568,15 +1555,22 @@ def build_parser() -> argparse.ArgumentParser:
     fit.add_argument("--model", default=None, help="model GGUF (for MTP-aware target layer)")
     fit.add_argument("--corpus", default="wikitext:100", help="'wikitext[:N]' or a local text file")
     fit.add_argument("--n-prompts", type=int, default=100)
-    fit.add_argument("--layers", default=None, help="comma-separated source layers (default: all below target)")
-    fit.add_argument("--target-layer", type=int, default=None, help="default: MTP-aware final readable layer")
+    fit.add_argument(
+        "--layers", default=None, help="comma-separated source layers (default: all below target)"
+    )
+    fit.add_argument(
+        "--target-layer", type=int, default=None, help="default: MTP-aware final readable layer"
+    )
     fit.add_argument("--max-seq-len", type=int, default=128)
     fit.add_argument("--ridge", type=float, default=1e-4)
     fit.add_argument("--gram-dtype", choices=["float64", "float32"], default="float64")
     fit.add_argument("--sidecar-port", type=int, default=8091)
-    fit.add_argument("--hf", default=None,
-                     help="fit the EXACT causal lens on this HF/safetensors checkpoint "
-                          "(torch; the vLLM path) instead of the GGUF regression surrogate")
+    fit.add_argument(
+        "--hf",
+        default=None,
+        help="fit the EXACT causal lens on this HF/safetensors checkpoint "
+        "(torch; the vLLM path) instead of the GGUF regression surrogate",
+    )
     fit.add_argument("--device", default="cpu", help="torch device for --hf")
     fit.add_argument("-o", "--output", required=True)
     ins = lsub.add_parser("inspect", help="print a lens GGUF's metadata")
@@ -1600,23 +1594,30 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("--layers", default=None, help="lo,hi layer band")
     exp.add_argument("--sidecar-port", type=int, default=8091)
     exp.add_argument("-o", "--output", required=True)
-    sh = lsub.add_parser("shim", help="build the LD_PRELOAD shim to live-steer your OWN llama-server")
-    sh.add_argument("--llama-dir", required=True, help="the llama.cpp checkout your server is built from")
-    sh.add_argument("--llama-build", default=None, help="build/bin dir (default <llama-dir>/build/bin)")
+    sh = lsub.add_parser(
+        "shim", help="build the LD_PRELOAD shim to live-steer your OWN llama-server"
+    )
+    sh.add_argument(
+        "--llama-dir", required=True, help="the llama.cpp checkout your server is built from"
+    )
+    sh.add_argument(
+        "--llama-build", default=None, help="build/bin dir (default <llama-dir>/build/bin)"
+    )
     sh.add_argument("--server-bin", default=None, help="your llama-server binary (linkage check)")
     sh.add_argument("-o", "--output", default=None, help="output .so path")
 
     def _add_agent_flags(p):
-        p.add_argument("--max-steps", type=int, default=95,
-                       help="model calls allowed per turn, counted from the turn's first "
-                            "call (default 95)")
+        p.add_argument(
+            "--max-steps",
+            type=int,
+            default=95,
+            help="model calls allowed per turn, counted from the turn's first " "call (default 95)",
+        )
         p.add_argument(
             "--required-steps",
             help="comma-separated tools that must run before finishing",
         )
-        p.add_argument(
-            "--terminal-tool", help="comma-separated tools that may end the workflow"
-        )
+        p.add_argument("--terminal-tool", help="comma-separated tools that may end the workflow")
         p.add_argument(
             "--no-guardrails",
             action="store_true",
@@ -1700,8 +1701,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--server",
         default=None,
-        help="connect to an EXISTING `lo serve` at this URL instead of "
-        "starting an embedded one",
+        help="connect to an EXISTING `lo serve` at this URL instead of " "starting an embedded one",
     )
     p.add_argument(
         "--port",
@@ -1716,9 +1716,7 @@ def build_parser() -> argparse.ArgumentParser:
         "instead of starting/using a session server",
     )
 
-    p = sub.add_parser(
-        "serve", help="headless session server (OpenCode-style bus over HTTP+SSE)"
-    )
+    p = sub.add_parser("serve", help="headless session server (OpenCode-style bus over HTTP+SSE)")
     _add_common(p)
     _add_agent_flags(p)
     p.add_argument("--host", default="127.0.0.1")
@@ -1737,18 +1735,12 @@ def build_parser() -> argparse.ArgumentParser:
         "connected client over the bus (default auto)",
     )
 
-    p = sub.add_parser(
-        "tail", help="follow a session's live stream from a running `lo serve`"
-    )
-    p.add_argument(
-        "run_id", nargs="?", help="run to follow (omit with --task to start a new one)"
-    )
+    p = sub.add_parser("tail", help="follow a session's live stream from a running `lo serve`")
+    p.add_argument("run_id", nargs="?", help="run to follow (omit with --task to start a new one)")
     p.add_argument("--server", default="http://127.0.0.1:8099", help="lo serve URL")
     p.add_argument("--task", help="start a new session with this task and follow it")
 
-    p = sub.add_parser(
-        "replay", help="re-issue a run's model calls and verify determinism"
-    )
+    p = sub.add_parser("replay", help="re-issue a run's model calls and verify determinism")
     _add_common(p)
     p.add_argument("run_id")
 
@@ -1759,9 +1751,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(p)
     p.add_argument("run_id")
     p.add_argument("--skill", help="grammar/guidance skill to constrain the answer")
-    p.add_argument(
-        "--instruction", help="override/optimized system instruction (prompt-opt)"
-    )
+    p.add_argument("--instruction", help="override/optimized system instruction (prompt-opt)")
     p.add_argument(
         "--fork",
         type=int,
@@ -1783,36 +1773,24 @@ def build_parser() -> argparse.ArgumentParser:
         "config",
         help="persistent defaults (url / model / db / preset) in ~/.lo/config.json",
     )
-    p.add_argument(
-        "action", nargs="?", choices=["show", "get", "set", "unset"], default="show"
-    )
+    p.add_argument("action", nargs="?", choices=["show", "get", "set", "unset"], default="show")
     p.add_argument("key", nargs="?")
     p.add_argument("value", nargs="?")
 
-    p = sub.add_parser(
-        "doctor", help="diagnose the setup: server, model, event log, sandbox"
-    )
+    p = sub.add_parser("doctor", help="diagnose the setup: server, model, event log, sandbox")
     _add_common(p)
 
-    p = sub.add_parser(
-        "completion", help="shell tab-completion script (bash / zsh / fish)"
-    )
+    p = sub.add_parser("completion", help="shell tab-completion script (bash / zsh / fish)")
     p.add_argument("shell", choices=["bash", "zsh", "fish"])
 
-    p = sub.add_parser(
-        "diff", help="diff two runs' transcripts (e.g. a replay vs its original)"
-    )
+    p = sub.add_parser("diff", help="diff two runs' transcripts (e.g. a replay vs its original)")
     p.add_argument("--db", default=_opt("db", "LO_DB", "lo.db"))
     p.add_argument("run_a")
     p.add_argument("run_b")
 
-    p = sub.add_parser(
-        "context", help="show a run's context-window usage (token breakdown)"
-    )
+    p = sub.add_parser("context", help="show a run's context-window usage (token breakdown)")
     _add_common(p)
-    p.add_argument(
-        "run_id", nargs="?", help="run to inspect (default: the most recent)"
-    )
+    p.add_argument("run_id", nargs="?", help="run to inspect (default: the most recent)")
 
     p = sub.add_parser(
         "rewind", help="roll a run back to an earlier point (lossless; tail archived)"
@@ -1829,9 +1807,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("cost", help="$ saved vs a frontier API across logged runs")
     p.add_argument("--db", default=_opt("db", "LO_DB", "lo.db"))
 
-    p = sub.add_parser(
-        "usage", help="token / cost / resample summary across logged runs"
-    )
+    p = sub.add_parser("usage", help="token / cost / resample summary across logged runs")
     p.add_argument("--db", default=_opt("db", "LO_DB", "lo.db"))
 
     p = sub.add_parser("export", help="write a run's transcript to run-<id>.md")
@@ -1849,9 +1825,7 @@ def build_parser() -> argparse.ArgumentParser:
         "turn ended, the run's tags, and every sub-agent run",
     )
 
-    p = sub.add_parser(
-        "skill", help="generate with a grammar skill ('skill list' to enumerate)"
-    )
+    p = sub.add_parser("skill", help="generate with a grammar skill ('skill list' to enumerate)")
     _add_common(p)
     p.add_argument("skill_name")
     p.add_argument("prompt", nargs="?", default="")
@@ -1883,9 +1857,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("query")
     p.add_argument("--memory-db", default=os.environ.get("LO_MEMORY", "memory.db"))
 
-    p = sub.add_parser(
-        "proxy", help="guardrails + logit-pipeline proxy (OpenAI + Anthropic APIs)"
-    )
+    p = sub.add_parser("proxy", help="guardrails + logit-pipeline proxy (OpenAI + Anthropic APIs)")
     p.add_argument(
         "--url",
         default=_opt("url", "LO_BASE_URL", "http://localhost:8080"),
@@ -1897,9 +1869,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--db", default="proxy.db")
     p.add_argument("--skills-dir", default=_opt("skills_dir", "LO_SKILLS"))
     p.add_argument("--skill", help="default grammar skill applied to every request")
-    p.add_argument(
-        "--samplers", help='JSON sampler settings, e.g. \'{"min_p": 0.05, "dry": {}}\''
-    )
+    p.add_argument("--samplers", help='JSON sampler settings, e.g. \'{"min_p": 0.05, "dry": {}}\'')
     p.add_argument("--bias-profile")
     p.add_argument("--banned-phrases", help="comma-separated anti-slop phrase list")
     p.add_argument("--think-budget", type=int)
@@ -1993,8 +1963,7 @@ def main() -> None:
     except httpx.ConnectError:
         url = getattr(args, "url", "the server")
         raise SystemExit(
-            f"✗ can't reach {url} — is the server running? "
-            "Check --url / LO_BASE_URL."
+            f"✗ can't reach {url} — is the server running? " "Check --url / LO_BASE_URL."
         )
     except sqlite3.Error as e:
         # Every command opens the event log; a broken one should read as a

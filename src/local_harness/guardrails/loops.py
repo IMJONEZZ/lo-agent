@@ -26,9 +26,7 @@ class LoopDetector:
     def _fingerprint(self, tc: ToolCallRequest) -> str:
         return f"{tc.name}:{(tc.arguments or '').strip()[: self.args_len]}"
 
-    def inspect(
-        self, tool_calls: list[ToolCallRequest]
-    ) -> tuple[str, ToolCallRequest, int] | None:
+    def inspect(self, tool_calls: list[ToolCallRequest]) -> tuple[str, ToolCallRequest, int] | None:
         """Count this batch of proposed calls and return the first one that trips a
         threshold: ("fatal"|"nudge", offending_call, repeat_count), or None."""
         trip: tuple[str, ToolCallRequest, int] | None = None

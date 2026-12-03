@@ -12,6 +12,7 @@ of the same task on a Tier-1 server reproduces the original trajectory, and
 
 from __future__ import annotations
 
+import json as _json
 from dataclasses import dataclass, replace
 
 import httpx
@@ -67,16 +68,16 @@ CODE_MODE_SYSTEM_NOTE = (
     "and report the worst files, all in one block:\n"
     "\n"
     "```python\n"
-    "hits = await tools.grep(\"TODO\", \"src\")   # returns path:line:text lines\n"
+    'hits = await tools.grep("TODO", "src")   # returns path:line:text lines\n'
     "counts = {}\n"
     "for line in hits.splitlines():\n"
-    "    path = line.split(\":\", 1)[0]\n"
+    '    path = line.split(":", 1)[0]\n'
     "    counts[path] = counts.get(path, 0) + 1\n"
     "worst = sorted(counts, key=counts.get, reverse=True)[:3]\n"
     "for path in worst:                          # read only the top files\n"
     "    body = await tools.read_file(path)\n"
-    "    print(f\"{path}: {counts[path]} TODOs, {len(body.splitlines())} lines\")\n"
-    "return {\"files_with_todos\": len(counts), \"worst\": worst}\n"
+    '    print(f"{path}: {counts[path]} TODOs, {len(body.splitlines())} lines")\n'
+    'return {"files_with_todos": len(counts), "worst": worst}\n'
     "```\n"
     "\n"
     "Notice: every `tools.*` call is `await`ed; grep, the loop, and the reads "
@@ -159,9 +160,6 @@ FINAL_STEP_NOTE = (
     "Do not call tools. Reply now with your best final answer from what you "
     "already know, noting anything left unverified."
 )
-
-
-import json as _json
 
 # USER_MESSAGE `source` values. A turn opens with a message from the user (or,
 # for a goal round, from the session server's goal loop); the harness's final-step
@@ -268,6 +266,7 @@ class Agent:
         self.guardrails_factory = guardrails_factory
         # The agent's own route to lo's grammar features: generate_constrained.
         from .constrained import CONSTRAINED_TOOL_NAME, constrained_tool
+
         if self.tools.get(CONSTRAINED_TOOL_NAME) is None:
             self.tools.register(constrained_tool(client, lambda: self.caps, seed=base_seed))
         # Auto-compaction trigger. An explicit context_budget wins; otherwise lock
@@ -287,7 +286,7 @@ class Agent:
         self.exposed_tools = exposed_tools  # restrict which tools the model sees (preset)
         self.retrieval = retrieval  # an agent.memory.Memory for retrieval-augmented runs
         self.on_notice = on_notice  # one-off human-readable notices (e.g. degradation)
-        self.on_tool = on_tool      # (name, phase) — phase "start"/"done" for a live UI
+        self.on_tool = on_tool  # (name, phase) — phase "start"/"done" for a live UI
         self._degraded = False  # latched once we've stripped picky params for this server
         # Confidence calibrated to the sampler chain (llama.cpp post_sampling_probs)
         self._post_sampling = bool(self.caps.logprobs and self.caps.post_sampling_probs)
@@ -306,6 +305,7 @@ class Agent:
         (especially combined with `tools`). On such a rejection we retry once
         without them so the turn still completes — confidence/replay are the only
         casualties, and we say so. The strip is latched per server."""
+
         async def _do(b):
             if stream and self.on_token is not None:
                 return await self.client.chat_body_stream(b, self.on_token)
@@ -324,8 +324,10 @@ class Agent:
                 raise
             if not self._degraded:
                 self._degraded = True
-                self._notice("server rejected logprobs/seed/cache_prompt — retrying without them; "
-                             "confidence overlay and bit-exact replay are off for this server.")
+                self._notice(
+                    "server rejected logprobs/seed/cache_prompt — retrying without them; "
+                    "confidence overlay and bit-exact replay are off for this server."
+                )
             return await _do(stripped)
 
     def _tool_schemas(self) -> list[dict]:
@@ -336,15 +338,18 @@ class Agent:
         # description is a compact API reference for the exposed tools.
         if self.code_mode:
             from .codemode import api_reference, run_code_schema
+
             exposed = {s["function"]["name"] for s in schemas}
             return [run_code_schema(api_reference(self.tools, exposed))]
         # Lazy tool loading (ToolSearch): once the toolset is large, defer the
         # deferrable (MCP/UTCP) tools the model hasn't searched up yet behind a
         # single tool_search meta-tool, so their schemas don't bloat every request.
         deferrable = self.tools.deferrable_names()
-        deferred = [s["function"]["name"] for s in schemas
-                    if s["function"]["name"] in deferrable
-                    and s["function"]["name"] not in self._promoted]
+        deferred = [
+            s["function"]["name"]
+            for s in schemas
+            if s["function"]["name"] in deferrable and s["function"]["name"] not in self._promoted
+        ]
         if len(schemas) <= TOOL_DEFER_THRESHOLD or not deferred:
             return schemas
         kept = [s for s in schemas if s["function"]["name"] not in deferred]
@@ -364,12 +369,15 @@ class Agent:
             content = f"{content}\n\n{harness_system_block(self.caps)}"
         if self.code_mode:
             from .codemode import code_mode_access
+
             schemas = self.tools.schemas()
             if self.exposed_tools is not None:
                 schemas = [s for s in schemas if s["function"]["name"] in self.exposed_tools]
             exposed = {s["function"]["name"] for s in schemas}
-            content = (f"{content}\n\n{CODE_MODE_SYSTEM_NOTE}\n\n"
-                       f"{code_mode_access(self.tools, exposed)}")
+            content = (
+                f"{content}\n\n{CODE_MODE_SYSTEM_NOTE}\n\n"
+                f"{code_mode_access(self.tools, exposed)}"
+            )
         if self.notebook is not None:
             block = self.notebook.system_block()
             if block:
@@ -415,11 +423,15 @@ class Agent:
             if guardrails is not None:
                 guardrails.steps.record([tc.name])
         # The interrupted turn keeps the budget it had left, counted from its start.
-        return await self._loop(run_id, messages, call_index, guardrails,
-                                turn_start=_turn_start(self.log.events(run_id)))
+        return await self._loop(
+            run_id,
+            messages,
+            call_index,
+            guardrails,
+            turn_start=_turn_start(self.log.events(run_id)),
+        )
 
-    async def continue_run(self, run_id: str, message: str,
-                           source: str = "user") -> AgentResult:
+    async def continue_run(self, run_id: str, message: str, source: str = "user") -> AgentResult:
         """Continue a finished (or interrupted) run with a new user turn — the
         same run_id, so the conversation and its full event history carry on.
         The new turn gets the full step budget. `source` records who sent the
@@ -448,6 +460,7 @@ class Agent:
         import json as _json
 
         from .tools import _REPL
+
         live = set(_REPL._ns)  # sessions with live state here → leave them be
         for ev in self.log.events(run_id, type=TOOL_CALL):
             if ev.payload.get("name") != "repl":
@@ -481,18 +494,18 @@ class Agent:
                 if self.inbox is not None:  # Coordinator: inject any peer messages
                     for msg in self.inbox():
                         messages.append(Message(role="user", content=msg))
-                        self.log.append(run_id, USER_MESSAGE, {"content": msg,
-                                                               "source": "peer"})
-                if (self.context_budget is not None
-                        and estimate_tokens(messages) > self.context_budget):
+                        self.log.append(run_id, USER_MESSAGE, {"content": msg, "source": "peer"})
+                if (
+                    self.context_budget is not None
+                    and estimate_tokens(messages) > self.context_budget
+                ):
                     messages = await self._compact(run_id, messages)
                 if call_index - turn_start == self.max_steps - 1:
                     # Same shape as an inbox injection, so resume/replay
                     # reconstruction stays faithful.
                     note = self.final_step_note
                     messages.append(Message(role="user", content=note))
-                    self.log.append(run_id, USER_MESSAGE, {"content": note,
-                                                           "source": "harness"})
+                    self.log.append(run_id, USER_MESSAGE, {"content": note, "source": "harness"})
                 response, call_index = await self._model_call(run_id, messages, call_index)
 
                 if guardrails is None:
@@ -508,14 +521,18 @@ class Agent:
 
                 result = guardrails.check(response.message)
                 payload = {
-                    "call_index": call_index - 1, "action": result.action,
+                    "call_index": call_index - 1,
+                    "action": result.action,
                     "kind": result.nudge.kind if result.nudge else None,
-                    "rescued": result.rescued, "reason": result.reason,
+                    "rescued": result.rescued,
+                    "reason": result.reason,
                 }
                 if result.nudge is not None:
-                    payload["nudge"] = {"role": result.nudge.role,
-                                        "content": result.nudge.content,
-                                        "tool_call_id": result.nudge.tool_call_id}
+                    payload["nudge"] = {
+                        "role": result.nudge.role,
+                        "content": result.nudge.content,
+                        "tool_call_id": result.nudge.tool_call_id,
+                    }
                 if result.rescued:
                     payload["rescued_calls"] = [tc.to_dict() for tc in result.tool_calls]
                 self.log.append(run_id, GUARDRAIL, payload)
@@ -543,8 +560,9 @@ class Agent:
                 # so the tool-channel pairing stays template-valid.
                 message = response.message
                 if result.rescued:
-                    message = Message(role="assistant", content=message.content,
-                                      tool_calls=result.tool_calls)
+                    message = Message(
+                        role="assistant", content=message.content, tool_calls=result.tool_calls
+                    )
                 messages.append(message)
                 conf = self._call_confidence(response)
                 had_errors = False
@@ -556,15 +574,25 @@ class Agent:
                         # The model used something code mode doesn't have: a nudge
                         # (logged, with its own cap), not a failed block.
                         nudged = True
-                        self.log.append(run_id, GUARDRAIL, {
-                            "call_index": call_index - 1, "action": "nudge",
-                            "kind": "code_mode_unavailable", "rescued": False,
-                            "reason": content.splitlines()[0][len(UNAVAILABLE_PREFIX):].strip()})
+                        self.log.append(
+                            run_id,
+                            GUARDRAIL,
+                            {
+                                "call_index": call_index - 1,
+                                "action": "nudge",
+                                "kind": "code_mode_unavailable",
+                                "rescued": False,
+                                "reason": content.splitlines()[0][
+                                    len(UNAVAILABLE_PREFIX) :
+                                ].strip(),
+                            },
+                        )
                     else:
                         had_errors = had_errors or content.startswith("error:")
                     messages.append(tool_msg)
-                fatal = guardrails.record([tc.name for tc in result.tool_calls], had_errors,
-                                          nudged=nudged)
+                fatal = guardrails.record(
+                    [tc.name for tc in result.tool_calls], had_errors, nudged=nudged
+                )
                 if fatal:
                     self.log.append(run_id, RUN_FAILED, {"error": f"guardrails: {fatal}"})
                     return AgentResult(run_id, "", call_index, "fatal")
@@ -578,8 +606,11 @@ class Agent:
                 detail = e.response.text[:400]
             except Exception:
                 detail = ""
-            self.log.append(run_id, RUN_FAILED, {
-                "error": f"HTTP {e.response.status_code} from {e.request.url}: {detail}"})
+            self.log.append(
+                run_id,
+                RUN_FAILED,
+                {"error": f"HTTP {e.response.status_code} from {e.request.url}: {detail}"},
+            )
             raise
         except Exception as e:
             self.log.append(run_id, RUN_FAILED, {"error": f"{type(e).__name__}: {e}"})
@@ -593,21 +624,34 @@ class Agent:
         if self.compaction_strategy == "mechanical":
             before = estimate_tokens(messages)
             if self.on_compact:
-                self.on_compact("start", {"method": "mechanical", "before_tokens": before,
-                                          "trigger_tokens": self.context_budget,
-                                          "context_window": self.caps.context_window, "frac": 0.0})
+                self.on_compact(
+                    "start",
+                    {
+                        "method": "mechanical",
+                        "before_tokens": before,
+                        "trigger_tokens": self.context_budget,
+                        "context_window": self.caps.context_window,
+                        "frac": 0.0,
+                    },
+                )
             new_messages, phase = compact(messages, self.context_budget)
-            info = {"method": "mechanical", "before_tokens": before,
-                    "after_tokens": estimate_tokens(new_messages),
-                    "trigger_tokens": self.context_budget,
-                    "context_window": self.caps.context_window, "summary": None, "phase": phase}
+            info = {
+                "method": "mechanical",
+                "before_tokens": before,
+                "after_tokens": estimate_tokens(new_messages),
+                "trigger_tokens": self.context_budget,
+                "context_window": self.caps.context_window,
+                "summary": None,
+                "phase": phase,
+            }
             if self.on_compact:
                 self.on_compact("done", dict(info, frac=1.0))
             self.log.append(run_id, CONTEXT_COMPACTED, info)
             return new_messages
 
         new_messages, info = await summarize_and_compact(
-            self.client, messages,
+            self.client,
+            messages,
             trigger_tokens=self.context_budget,
             context_window=self.caps.context_window,
             on_compact=self.on_compact,
@@ -621,10 +665,14 @@ class Agent:
         out: list[Message] = []
         if nudge.role == "tool" and assistant_msg.tool_calls:
             for tc in assistant_msg.tool_calls:
-                content = nudge.content if tc.id == nudge.tool_call_id else \
-                    "not executed: a sibling tool call in this batch was rejected"
-                out.append(Message(role="tool", content=content, tool_call_id=tc.id,
-                                   name=NUDGE_NAME))
+                content = (
+                    nudge.content
+                    if tc.id == nudge.tool_call_id
+                    else "not executed: a sibling tool call in this batch was rejected"
+                )
+                out.append(
+                    Message(role="tool", content=content, tool_call_id=tc.id, name=NUDGE_NAME)
+                )
         else:
             out.append(Message(role="user", content=nudge.content, name=NUDGE_NAME))
         return out
@@ -640,16 +688,20 @@ class Agent:
             if self.policy is None:
                 break
             signals = StepSignals.from_logprobs(
-            response.logprobs or [], post_sampling=self._post_sampling
-        )
+                response.logprobs or [], post_sampling=self._post_sampling
+            )
             decision = self.policy.evaluate(signals)
             if decision.action == Action.ACCEPT:
                 break
             self.log.append(
                 run_id,
                 POLICY_TRIGGERED,
-                {"call_index": call_index, "attempt": attempt, "action": decision.action.value,
-                 "reason": decision.reason},
+                {
+                    "call_index": call_index,
+                    "attempt": attempt,
+                    "action": decision.action.value,
+                    "reason": decision.reason,
+                },
             )
             if decision.action != Action.RESAMPLE:
                 break  # BRANCH arrives with the tree (Phase 3); ESCALATE/ASK surface upward
@@ -695,19 +747,23 @@ class Agent:
             if not wants_lp:
                 response = await self._send(body, stream=True)
             else:
-                stream_body = {k: v for k, v in body.items()
-                               if k not in ("logprobs", "top_logprobs")}
+                stream_body = {
+                    k: v for k, v in body.items() if k not in ("logprobs", "top_logprobs")
+                }
                 if self.policy is not None:
-                    await self._send(stream_body, stream=True)         # typing feel
-                    response = await self._send(body, stream=False)    # recover logprobs
+                    await self._send(stream_body, stream=True)  # typing feel
+                    response = await self._send(body, stream=False)  # recover logprobs
                 else:
                     response = await self._send(stream_body, stream=True)
                     sent = stream_body
         else:
             response = await self._send(body, stream=False)
         if self._degraded:  # _send dropped these for a picky server
-            sent = {k: v for k, v in sent.items()
-                    if k not in ("logprobs", "top_logprobs", "seed", "cache_prompt")}
+            sent = {
+                k: v
+                for k, v in sent.items()
+                if k not in ("logprobs", "top_logprobs", "seed", "cache_prompt")
+            }
 
         signals = StepSignals.from_logprobs(
             response.logprobs or [], post_sampling=self._post_sampling
@@ -730,6 +786,7 @@ class Agent:
         """Code-mode: run the model's Python with the tools bound, enforcing the
         same exposed-tool policy. Execution follows the sandbox (in-process or VM)."""
         from .codemode import CodeMode
+
         try:
             code = (_json.loads(arguments) if arguments.strip() else {}).get("code", "")
         except _json.JSONDecodeError:
@@ -742,6 +799,7 @@ class Agent:
         the matches promoted (so their full schemas appear next step), and return a
         callable summary (names + params + descriptions)."""
         import json as _json
+
         try:
             query = (_json.loads(arguments) if arguments.strip() else {}).get("query", "")
         except _json.JSONDecodeError:
@@ -753,17 +811,19 @@ class Agent:
         for name, desc in matches:
             self._promoted.add(name)
             tool = self.tools.get(name)
-            params = ", ".join(((tool.parameters or {}).get("properties") or {}).keys()) if tool else ""
+            params = (
+                ", ".join(((tool.parameters or {}).get("properties") or {}).keys()) if tool else ""
+            )
             lines.append(f"- {name}({params}): {desc}")
         return "\n".join(lines)
 
     async def _execute_tool(self, run_id: str, tc, confidence: float | None = None) -> Message:
         if self.on_tool is not None:
-            self.on_tool(tc.name, "start")   # a live UI shows "running <tool>…"
+            self.on_tool(tc.name, "start")  # a live UI shows "running <tool>…"
         try:
             if tc.name == TOOL_SEARCH_NAME:  # agent meta-tool, not in the registry
                 result = self._run_tool_search(tc.arguments)
-            elif tc.name == RUN_CODE_NAME:   # code-mode: run the model's Python
+            elif tc.name == RUN_CODE_NAME:  # code-mode: run the model's Python
                 result = await self._run_code(tc.arguments)
             else:
                 result = await self.tools.execute(tc.name, tc.arguments, confidence=confidence)
@@ -815,10 +875,14 @@ class Agent:
                 # an orphaned tool_calls message corrupts the chat template on
                 # every later turn of the conversation.
                 for tc in pending.values():
-                    messages.append(Message(
-                        role="tool",
-                        content="[interrupted — this tool never ran]",
-                        tool_call_id=tc.id, name=tc.name))
+                    messages.append(
+                        Message(
+                            role="tool",
+                            content="[interrupted — this tool never ran]",
+                            tool_call_id=tc.id,
+                            name=tc.name,
+                        )
+                    )
                 messages.append(Message(role="user", content=event.payload["content"]))
                 pending = {}
             elif event.type == TOOL_CALL:
@@ -842,20 +906,27 @@ class Agent:
 
                     last = messages[-1]
                     if last.role == "assistant" and not last.tool_calls:
-                        last.tool_calls = [ToolCallRequest.from_dict(d)
-                                           for d in p["rescued_calls"]]
+                        last.tool_calls = [ToolCallRequest.from_dict(d) for d in p["rescued_calls"]]
                         pending = {tc.id: tc for tc in last.tool_calls}
                 elif p.get("nudge"):
                     n = p["nudge"]
                     if n["role"] == "tool" and messages and messages[-1].tool_calls:
                         for tc in messages[-1].tool_calls:
-                            content = n["content"] if tc.id == n.get("tool_call_id") else \
-                                "not executed: a sibling tool call in this batch was rejected"
-                            messages.append(Message(role="tool", content=content,
-                                                    tool_call_id=tc.id, name=NUDGE_NAME))
+                            content = (
+                                n["content"]
+                                if tc.id == n.get("tool_call_id")
+                                else "not executed: a sibling tool call in this batch was rejected"
+                            )
+                            messages.append(
+                                Message(
+                                    role="tool",
+                                    content=content,
+                                    tool_call_id=tc.id,
+                                    name=NUDGE_NAME,
+                                )
+                            )
                         pending = {}
                     else:
-                        messages.append(Message(role="user", content=n["content"],
-                                                name=NUDGE_NAME))
+                        messages.append(Message(role="user", content=n["content"], name=NUDGE_NAME))
 
         return messages, call_index, list(pending.values())

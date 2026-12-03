@@ -36,8 +36,13 @@ class NoEos:
 def backend():
     torch.manual_seed(0)
     config = transformers.GPT2Config(
-        n_layer=2, n_head=2, n_embd=32, n_positions=256, vocab_size=257,
-        bos_token_id=0, eos_token_id=0,
+        n_layer=2,
+        n_head=2,
+        n_embd=32,
+        n_positions=256,
+        vocab_size=257,
+        bos_token_id=0,
+        eos_token_id=0,
     )
     model = transformers.GPT2LMHeadModel(config)
     return NativeBackend(model, ByteTokenizer())
@@ -76,7 +81,10 @@ def test_exact_antislop_kv_rewind(backend):
     phrase = plain.text[1:4]  # something greedy decoding definitely emits
 
     banned = backend.generate(
-        "the story", max_tokens=16, temperature=0.0, processors=[NoEos()],
+        "the story",
+        max_tokens=16,
+        temperature=0.0,
+        processors=[NoEos()],
         banned_phrases=[phrase],
     )
     assert banned.rewinds >= 1
@@ -86,12 +94,14 @@ def test_exact_antislop_kv_rewind(backend):
 
 def test_cfg_scale_one_matches_plain_greedy(backend):
     plain = backend.generate("abc", max_tokens=8, temperature=0.0)
-    cfg = cfg_generate(backend, "abc", negative_prompt="zzz", scale=1.0,
-                       max_tokens=8, temperature=0.0)
+    cfg = cfg_generate(
+        backend, "abc", negative_prompt="zzz", scale=1.0, max_tokens=8, temperature=0.0
+    )
     assert cfg.token_ids == plain.token_ids  # scale=1 reduces to conditioned logits
 
-    strong = cfg_generate(backend, "abc", negative_prompt="zzz", scale=8.0,
-                          max_tokens=8, temperature=0.0)
+    strong = cfg_generate(
+        backend, "abc", negative_prompt="zzz", scale=8.0, max_tokens=8, temperature=0.0
+    )
     assert strong.token_ids != plain.token_ids  # guidance actually moves logits
 
 
@@ -104,8 +114,10 @@ def test_contrastive_decoding_runs_deterministically(backend):
 
 def test_steering_changes_and_restores_output(backend, tmp_path):
     vector = SteeringVector.extract_contrastive(
-        backend, "test-steer",
-        positive_prompts=["happy joyful bright"], negative_prompts=["sad gloomy dark"],
+        backend,
+        "test-steer",
+        positive_prompts=["happy joyful bright"],
+        negative_prompts=["sad gloomy dark"],
         layer_indices=[0, 1],
     )
     assert set(vector.layers) == {0, 1}
@@ -116,7 +128,7 @@ def test_steering_changes_and_restores_output(backend, tmp_path):
     vector.remove()
     restored = backend.generate("tell me", max_tokens=8, temperature=0.0, processors=[NoEos()])
 
-    assert steered.token_ids != base.token_ids   # steering moved the distribution
+    assert steered.token_ids != base.token_ids  # steering moved the distribution
     assert restored.token_ids == base.token_ids  # hooks fully removed
 
     # save/load round-trip has the identical effect
@@ -131,15 +143,24 @@ def test_steering_changes_and_restores_output(backend, tmp_path):
 def test_lora_finetune_and_hotswap(tmp_path):
     torch.manual_seed(0)
     config = transformers.GPT2Config(
-        n_layer=2, n_head=2, n_embd=32, n_positions=256, vocab_size=257,
-        bos_token_id=0, eos_token_id=0,
+        n_layer=2,
+        n_head=2,
+        n_embd=32,
+        n_positions=256,
+        vocab_size=257,
+        bos_token_id=0,
+        eos_token_id=0,
     )
     backend = NativeBackend(transformers.GPT2LMHeadModel(config), ByteTokenizer())
     base = backend.generate("ab", max_tokens=6, temperature=0.0, processors=[NoEos()])
 
     losses = finetune_lora(
-        backend, [Example("ab", "cdcdcd"), Example("ab", "cdcdcd")],
-        tmp_path / "adapter", epochs=4, lr=5e-2, target_modules=["c_attn"],
+        backend,
+        [Example("ab", "cdcdcd"), Example("ab", "cdcdcd")],
+        tmp_path / "adapter",
+        epochs=4,
+        lr=5e-2,
+        target_modules=["c_attn"],
     )
     assert losses[-1] < losses[0]  # it learned something
 
@@ -147,8 +168,8 @@ def test_lora_finetune_and_hotswap(tmp_path):
     adapted = backend.generate("ab", max_tokens=6, temperature=0.0, processors=[NoEos()])
     with manager.disabled():
         bypassed = backend.generate("ab", max_tokens=6, temperature=0.0, processors=[NoEos()])
-    assert bypassed.token_ids == base.token_ids   # disable = base behavior
-    assert adapted.token_ids != base.token_ids    # adapter changed behavior
+    assert bypassed.token_ids == base.token_ids  # disable = base behavior
+    assert adapted.token_ids != base.token_ids  # adapter changed behavior
 
 
 async def test_native_skill_bridge_hotswaps_real_adapter(tmp_path):
@@ -159,26 +180,45 @@ async def test_native_skill_bridge_hotswaps_real_adapter(tmp_path):
 
     torch.manual_seed(0)
     config = transformers.GPT2Config(
-        n_layer=2, n_head=2, n_embd=32, n_positions=256, vocab_size=257,
-        bos_token_id=0, eos_token_id=0)
+        n_layer=2,
+        n_head=2,
+        n_embd=32,
+        n_positions=256,
+        vocab_size=257,
+        bos_token_id=0,
+        eos_token_id=0,
+    )
     backend = NativeBackend(transformers.GPT2LMHeadModel(config), ByteTokenizer())
     base = await generate_with_skill_native(
-        backend, Skill(name="t"), "ab", max_tokens=6, temperature=0.0)
-    finetune_lora(backend, [Example("ab", "cdcdcd"), Example("ab", "cdcdcd")],
-                  tmp_path / "a", epochs=6, lr=5e-2, target_modules=["c_attn"],
-                  adapter_name="sql_lora")
+        backend, Skill(name="t"), "ab", max_tokens=6, temperature=0.0
+    )
+    finetune_lora(
+        backend,
+        [Example("ab", "cdcdcd"), Example("ab", "cdcdcd")],
+        tmp_path / "a",
+        epochs=6,
+        lr=5e-2,
+        target_modules=["c_attn"],
+        adapter_name="sql_lora",
+    )
     skilled = await generate_with_skill_native(
-        backend, Skill(name="t", adapter="sql_lora"), "ab",
-        adapters=AdapterManager(backend), max_tokens=6, temperature=0.0)
+        backend,
+        Skill(name="t", adapter="sql_lora"),
+        "ab",
+        adapters=AdapterManager(backend),
+        max_tokens=6,
+        temperature=0.0,
+    )
     assert skilled.adapter == "sql_lora"
-    assert skilled.text != base.text       # the hot-swapped adapter changed behavior
+    assert skilled.text != base.text  # the hot-swapped adapter changed behavior
 
 
 def test_activation_probe_separates_training_classes(backend):
     from local_harness.native.steering import ActivationProbe
 
     probe = ActivationProbe.fit_contrastive(
-        backend, "honesty",
+        backend,
+        "honesty",
         positive_prompts=["the sky is blue", "water is wet", "fire is hot"],
         negative_prompts=["the sky is plaid", "water is dry", "fire is cold"],
         layer_indices=[0, 1],
@@ -195,8 +235,10 @@ def test_activation_probe_watches_generation(backend):
     from local_harness.native.steering import ActivationProbe
 
     probe = ActivationProbe.fit_contrastive(
-        backend, "p",
-        positive_prompts=["aaa bbb"], negative_prompts=["zzz yyy"],
+        backend,
+        "p",
+        positive_prompts=["aaa bbb"],
+        negative_prompts=["zzz yyy"],
         layer_indices=[0, 1],
     )
     probe.attach(backend)
@@ -220,8 +262,10 @@ def test_activation_probe_save_load_roundtrip(backend, tmp_path):
     from local_harness.native.steering import ActivationProbe
 
     probe = ActivationProbe.fit_contrastive(
-        backend, "rt",
-        positive_prompts=["good kind true"], negative_prompts=["bad cruel false"],
+        backend,
+        "rt",
+        positive_prompts=["good kind true"],
+        negative_prompts=["bad cruel false"],
         layer_indices=[1],
     )
     before = probe.score_text(backend, "some new text").score

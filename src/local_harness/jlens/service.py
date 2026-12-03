@@ -74,8 +74,16 @@ class Context:
 class LensService:
     """Owns the readout weights, lens, sidecar client, and context cache."""
 
-    def __init__(self, *, model_path, native_url, lens_path=None, top_n=10,
-                 max_contexts=3, logits_cache_mb=1024):
+    def __init__(
+        self,
+        *,
+        model_path,
+        native_url,
+        lens_path=None,
+        top_n=10,
+        max_contexts=3,
+        logits_cache_mb=1024,
+    ):
         from local_harness.jlens.lens import JacobianLensGGUF
 
         self.client = NativeClient(native_url)
@@ -86,8 +94,13 @@ class LensService:
         self.n_layers = self.weights.n_readable_layers
         sidecar_layers = int(self.props.get("n_layer", self.n_layers))
         if sidecar_layers != self.n_layers:
-            logger.info("layer counts: sidecar=%d, readable(readout)=%d (MTP=%d) — using %d",
-                        sidecar_layers, self.n_layers, self.weights.n_nextn, self.n_layers)
+            logger.info(
+                "layer counts: sidecar=%d, readable(readout)=%d (MTP=%d) — using %d",
+                sidecar_layers,
+                self.n_layers,
+                self.weights.n_nextn,
+                self.n_layers,
+            )
 
         if lens_path:
             self.lens = JacobianLensGGUF.load(lens_path)
@@ -152,8 +165,11 @@ class LensService:
         if not missing:
             return norms
         for ctx in reversed(self.contexts.values()):
-            match = (tokens is None or ctx.tokens[: len(tokens)] == tokens
-                     or tokens[: len(ctx.tokens)] == ctx.tokens)
+            match = (
+                tokens is None
+                or ctx.tokens[: len(tokens)] == tokens
+                or tokens[: len(ctx.tokens)] == ctx.tokens
+            )
             if match and ctx.grid is not None:
                 for l in list(missing):
                     if l in ctx.grid.norms:
@@ -194,10 +210,12 @@ class LensService:
             if pos is not None:
                 return int(pos[0]), int(pos[1])
             if kind == "steer" and n_prompt is not None:
-                return 0, n_prompt      # prompt-only default
-            return 0, -1                # ablate/swap: all positions
+                return 0, n_prompt  # prompt-only default
+            return 0, -1  # ablate/swap: all positions
 
-        steer_layers = sorted({l for s in specs if s.get("type") == "steer" for l in layer_range(s)})
+        steer_layers = sorted(
+            {l for s in specs if s.get("type") == "steer" for l in layer_range(s)}
+        )
         norms = self.layer_norms(tokens, steer_layers) if steer_layers else {}
 
         for spec in specs:
@@ -208,17 +226,37 @@ class LensService:
                 alpha = float(spec.get("alpha", 2.0))
                 for l in layer_range(spec):
                     vec = self.readout.steer_vector(l, tid, alpha, h_rms=norms.get(l))
-                    native.append({"layer": l, "pos_start": p0, "pos_end": p1, "mode": "add", "vector": vec})
+                    native.append(
+                        {"layer": l, "pos_start": p0, "pos_end": p1, "mode": "add", "vector": vec}
+                    )
             elif kind == "ablate":
                 tid = int(spec["token_id"])
                 for l in layer_range(spec):
                     A, B = self.readout.ablate_factors(l, [tid])
-                    native.append({"layer": l, "pos_start": p0, "pos_end": p1, "mode": "lowrank", "a": A, "b": B})
+                    native.append(
+                        {
+                            "layer": l,
+                            "pos_start": p0,
+                            "pos_end": p1,
+                            "mode": "lowrank",
+                            "a": A,
+                            "b": B,
+                        }
+                    )
             elif kind == "swap":
                 ta, tb = int(spec["token_a"]), int(spec["token_b"])
                 for l in layer_range(spec):
                     A, B = self.readout.swap_factors(l, ta, tb)
-                    native.append({"layer": l, "pos_start": p0, "pos_end": p1, "mode": "lowrank", "a": A, "b": B})
+                    native.append(
+                        {
+                            "layer": l,
+                            "pos_start": p0,
+                            "pos_end": p1,
+                            "mode": "lowrank",
+                            "a": A,
+                            "b": B,
+                        }
+                    )
             else:
                 raise ValueError(f"unknown intervention type {kind!r}")
         return native
@@ -263,8 +301,7 @@ class LensService:
         # output tokens, and n_prompt still marks the prompt/answer boundary.
         n_forced = 0
         if body.get("completion"):
-            comp = self.client.tokenize(body["completion"],
-                                        add_special=False, parse_special=True)
+            comp = self.client.tokenize(body["completion"], add_special=False, parse_special=True)
             comp = comp[: max(0, self.max_tokens - len(tokens))]
             n_forced = len(comp)
             tokens = tokens + comp
@@ -277,28 +314,49 @@ class LensService:
 
         layers = self.readout_layers(stride)
         native_ivs = self.translate_interventions(ui_specs, tokens)
-        fr = self.client.forward(tokens, capture_layers=layers, dtype="f16",
-                                 interventions=native_ivs, n_predict=n_predict, sampling=sampling)
+        fr = self.client.forward(
+            tokens,
+            capture_layers=layers,
+            dtype="f16",
+            interventions=native_ivs,
+            n_predict=n_predict,
+            sampling=sampling,
+        )
         t_fwd = time.time()
         self._ctx_counter += 1
         ctx_id = f"c{self._ctx_counter}"
         n_prompt = fr.n_prompt - n_forced  # the forced answer is not prompt
-        ctx = Context(ctx_id, fr.tokens, n_prompt, fr.n_gen, fr.activations, None, use_lens, ui_specs)
-        grid = compute_grid(self.readout, fr.activations, layers, top_n=top_n, use_lens=use_lens,
-                            logits_fn=lambda layer: self.lens_logits_for(ctx, layer))
+        ctx = Context(
+            ctx_id, fr.tokens, n_prompt, fr.n_gen, fr.activations, None, use_lens, ui_specs
+        )
+        grid = compute_grid(
+            self.readout,
+            fr.activations,
+            layers,
+            top_n=top_n,
+            use_lens=use_lens,
+            logits_fn=lambda layer: self.lens_logits_for(ctx, layer),
+        )
         ctx.grid = grid
         self.contexts[ctx_id] = ctx
         while len(self.contexts) > self.max_contexts:
             old_id, _ = self.contexts.popitem(last=False)
             self.logits_cache.drop_ctx(old_id)
         return {
-            "ctx_id": ctx_id, "tokens": ctx.tokens, "pieces": self.pieces(ctx.tokens),
-            "n_prompt": ctx.n_prompt, "n_gen": ctx.n_gen, "n_forced": n_forced,
+            "ctx_id": ctx_id,
+            "tokens": ctx.tokens,
+            "pieces": self.pieces(ctx.tokens),
+            "n_prompt": ctx.n_prompt,
+            "n_gen": ctx.n_gen,
+            "n_forced": n_forced,
             "generated_text": fr.generated_text,
-            "layers": layers, "top_n": top_n, "use_lens": use_lens,
+            "layers": layers,
+            "top_n": top_n,
+            "use_lens": use_lens,
             "top_ids": _b64(grid.top_ids.astype("<i4")),
             "norms": {str(l): v for l, v in grid.norms.items()},
-            "vocab_size": self.weights.n_vocab, "interventions": ui_specs,
+            "vocab_size": self.weights.n_vocab,
+            "interventions": ui_specs,
             "timings": {"forward_ms": round((t_fwd - t0) * 1000, 1), **fr.timings},
         }
 
@@ -315,8 +373,12 @@ class LensService:
         out = np.zeros((T, Lc, len(token_ids)), dtype=np.int32)
         for li, layer in enumerate(ctx.grid.layers):
             out[:, li, :] = LensReadout.ranks_of(self.lens_logits_for(ctx, layer), token_ids)
-        return {"ctx_id": ctx.ctx_id, "token_ids": [int(t) for t in token_ids],
-                "shape": [T, Lc, len(token_ids)], "ranks": _b64(out.astype("<i4"))}
+        return {
+            "ctx_id": ctx.ctx_id,
+            "token_ids": [int(t) for t in token_ids],
+            "shape": [T, Lc, len(token_ids)],
+            "ranks": _b64(out.astype("<i4")),
+        }
 
     def api_readout(self, body):
         ctx = self._ctx(body)
@@ -326,10 +388,21 @@ class LensService:
         ids, vals = LensReadout.topk(logits[None, :], top_n)
         ids, vals = ids[0], vals[0]
         z = logits - logits.max()
-        probs = np.exp(z); probs /= probs.sum()
-        return {"pos": pos, "layer": layer, "tokens": [
-            {"token": int(t), "piece": self.vocab[int(t)], "logit": float(v), "prob": float(probs[int(t)])}
-            for t, v in zip(ids, vals)]}
+        probs = np.exp(z)
+        probs /= probs.sum()
+        return {
+            "pos": pos,
+            "layer": layer,
+            "tokens": [
+                {
+                    "token": int(t),
+                    "piece": self.vocab[int(t)],
+                    "logit": float(v),
+                    "prob": float(probs[int(t)]),
+                }
+                for t, v in zip(ids, vals)
+            ],
+        }
 
     def api_decompose(self, body):
         ctx = self._ctx(body)
@@ -351,12 +424,16 @@ class LensService:
         sampling = body.get("sampling") or {"greedy": True}
         ui_specs = body.get("interventions") or []
         native_ivs = self.translate_interventions(ui_specs, tokens)
-        fr = self.client.forward(tokens, capture=False, interventions=native_ivs,
-                                 n_predict=n_predict, sampling=sampling)
+        fr = self.client.forward(
+            tokens, capture=False, interventions=native_ivs, n_predict=n_predict, sampling=sampling
+        )
         out = {"steered": {"text": fr.generated_text, "tokens": [g["token"] for g in fr.generated]}}
         if body.get("compare", True) and ui_specs:
             fr0 = self.client.forward(tokens, capture=False, n_predict=n_predict, sampling=sampling)
-            out["baseline"] = {"text": fr0.generated_text, "tokens": [g["token"] for g in fr0.generated]}
+            out["baseline"] = {
+                "text": fr0.generated_text,
+                "tokens": [g["token"] for g in fr0.generated],
+            }
         return out
 
     def api_search_tokens(self, query, limit=50):
@@ -430,6 +507,7 @@ def create_app(service: LensService):
             except Exception as e:  # noqa: BLE001
                 logger.exception("lens API error")
                 return JSONResponse({"error": str(e)}, status_code=500)
+
         return route
 
     routes = [

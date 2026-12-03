@@ -17,7 +17,7 @@ validate-and-retry fallback and to verify server-constrained output.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 

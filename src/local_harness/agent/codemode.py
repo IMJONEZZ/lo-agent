@@ -32,9 +32,22 @@ RUN_CODE_NAME = "run_code"
 # safety and costs a failed round-trip; anything with I/O still goes via tools.
 _SAFE_MODULES = {
     name: __import__(name)
-    for name in ("json", "re", "math", "statistics", "collections", "itertools",
-                 "functools", "textwrap", "datetime", "random", "string",
-                 "difflib", "asyncio", "csv")
+    for name in (
+        "json",
+        "re",
+        "math",
+        "statistics",
+        "collections",
+        "itertools",
+        "functools",
+        "textwrap",
+        "datetime",
+        "random",
+        "string",
+        "difflib",
+        "asyncio",
+        "csv",
+    )
 }
 
 # Imported lazily by an allowed module, so the guard has to let them through,
@@ -74,21 +87,35 @@ def _safe_import(name, *args, **kwargs):
 def _unavailable(name: str, hint: str):
     def stub(*args, **kwargs):
         raise CodeModeUnavailable(f"{name}() isn't available in code mode. {hint}")
+
     return stub
 
 
 _UNAVAILABLE_BUILTINS = {
-    "open": _unavailable("open", "Read a file with `await tools.read_file(path)` and write one "
-                                 "with `await tools.write_file(path, content)`."),
-    "exec": _unavailable("exec", "Write the code straight into this block, or save it with "
-                                 "`await tools.write_file(path, code)` and run it with "
-                                 "`await tools.bash('python3 ' + path)`."),
-    "eval": _unavailable("eval", "Write the expression straight into this block, or use "
-                                 "`await tools.calculator(expression)` for arithmetic."),
-    "compile": _unavailable("compile", "Write the code straight into this block, or run a script "
-                                       "with `await tools.bash(command)`."),
-    "input": _unavailable("input", "There's no one to answer in code mode; work from the task "
-                                   "and the files."),
+    "open": _unavailable(
+        "open",
+        "Read a file with `await tools.read_file(path)` and write one "
+        "with `await tools.write_file(path, content)`.",
+    ),
+    "exec": _unavailable(
+        "exec",
+        "Write the code straight into this block, or save it with "
+        "`await tools.write_file(path, code)` and run it with "
+        "`await tools.bash('python3 ' + path)`.",
+    ),
+    "eval": _unavailable(
+        "eval",
+        "Write the expression straight into this block, or use "
+        "`await tools.calculator(expression)` for arithmetic.",
+    ),
+    "compile": _unavailable(
+        "compile",
+        "Write the code straight into this block, or run a script "
+        "with `await tools.bash(command)`.",
+    ),
+    "input": _unavailable(
+        "input", "There's no one to answer in code mode; work from the task " "and the files."
+    ),
 }
 
 
@@ -96,16 +123,71 @@ _UNAVAILABLE_BUILTINS = {
 # whitelisted through _safe_import.
 _SAFE_BUILTINS = {
     k: __builtins__[k] if isinstance(__builtins__, dict) else getattr(__builtins__, k)
-    for k in ("abs", "all", "any", "bool", "dict", "enumerate", "filter", "float",
-              "int", "len", "list", "map", "max", "min", "print", "range", "repr",
-              "reversed", "round", "set", "sorted", "str", "sum", "tuple", "zip",
-              "True", "False", "None", "isinstance", "issubclass", "getattr",
-              "hasattr", "type", "divmod", "pow", "ord", "chr", "hex", "oct",
-              "bin", "frozenset", "bytes", "bytearray", "iter", "next", "slice",
-              "format", "Exception", "BaseException", "ValueError", "TypeError",
-              "KeyError", "IndexError", "AttributeError", "RuntimeError",
-              "NameError", "ImportError", "StopIteration", "StopAsyncIteration",
-              "ZeroDivisionError", "ArithmeticError", "LookupError", "OSError")
+    for k in (
+        "abs",
+        "all",
+        "any",
+        "bool",
+        "dict",
+        "enumerate",
+        "filter",
+        "float",
+        "int",
+        "len",
+        "list",
+        "map",
+        "max",
+        "min",
+        "print",
+        "range",
+        "repr",
+        "reversed",
+        "round",
+        "set",
+        "sorted",
+        "str",
+        "sum",
+        "tuple",
+        "zip",
+        "True",
+        "False",
+        "None",
+        "isinstance",
+        "issubclass",
+        "getattr",
+        "hasattr",
+        "type",
+        "divmod",
+        "pow",
+        "ord",
+        "chr",
+        "hex",
+        "oct",
+        "bin",
+        "frozenset",
+        "bytes",
+        "bytearray",
+        "iter",
+        "next",
+        "slice",
+        "format",
+        "Exception",
+        "BaseException",
+        "ValueError",
+        "TypeError",
+        "KeyError",
+        "IndexError",
+        "AttributeError",
+        "RuntimeError",
+        "NameError",
+        "ImportError",
+        "StopIteration",
+        "StopAsyncIteration",
+        "ZeroDivisionError",
+        "ArithmeticError",
+        "LookupError",
+        "OSError",
+    )
     if (k in __builtins__ if isinstance(__builtins__, dict) else hasattr(__builtins__, k))
 }
 _SAFE_BUILTINS["__import__"] = _safe_import
@@ -160,7 +242,8 @@ def run_code_schema(reference: str) -> dict[str, Any]:
                 f"Pure-Python imports are available ({', '.join(importable_modules())}); "
                 "everything with I/O (os, subprocess, open, "
                 "pathlib, requests, …) is NOT importable — use the tools for "
-                "files, shell, and network."),
+                "files, shell, and network."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {"code": {"type": "string", "description": "the Python to run"}},
@@ -194,7 +277,8 @@ def _bind(name: str, params: dict[str, list[str]], args: tuple, kwargs: dict) ->
         if i >= len(names):
             raise TypeError(
                 f"{name}() takes {len(names)} positional argument(s)"
-                f" [{', '.join(names) or 'none'}] but {len(args)} were given")
+                f" [{', '.join(names) or 'none'}] but {len(args)} were given"
+            )
         if names[i] in merged:
             raise TypeError(f"{name}() got multiple values for argument '{names[i]}'")
         merged[names[i]] = val
@@ -257,8 +341,14 @@ def _format(result: Any, logs: str) -> str:
 
 
 class CodeMode:
-    def __init__(self, registry: ToolRegistry, *, exposed: set[str] | None = None,
-                 sandbox=None, timeout: int = 60):
+    def __init__(
+        self,
+        registry: ToolRegistry,
+        *,
+        exposed: set[str] | None = None,
+        sandbox=None,
+        timeout: int = 60,
+    ):
         self.registry = registry
         self.exposed = exposed
         self.sandbox = sandbox
@@ -284,7 +374,9 @@ class CodeMode:
             return await self._call_tool(name, _bind(name, params, args, kwargs))
 
         g: dict[str, Any] = {
-            "__builtins__": _SAFE_BUILTINS, "tools": tools, "call": _call,
+            "__builtins__": _SAFE_BUILTINS,
+            "tools": tools,
+            "call": _call,
             **_SAFE_MODULES,
         }
         src = "async def __codemode__():\n" + textwrap.indent(code or "pass", "    ")
@@ -298,13 +390,17 @@ class CodeMode:
         except CodeModeUnavailable as e:
             # Not a failure of the model's logic: it reached for something code mode
             # doesn't have. Say so and point at the tools; the loop treats it as a nudge.
-            return (f"{UNAVAILABLE_PREFIX} {e}\nThe block stopped at that line.\n"
-                    f"{_format(None, buf.getvalue())}").strip()
+            return (
+                f"{UNAVAILABLE_PREFIX} {e}\nThe block stopped at that line.\n"
+                f"{_format(None, buf.getvalue())}"
+            ).strip()
         except Exception:
             # "error:" prefix — the loop's tool-error budget keys on it, so a
             # model stuck in a crash loop gets stopped instead of spinning.
-            return (f"error: your code raised:\n{_model_traceback()}\n"
-                    f"{_format(None, buf.getvalue())}")
+            return (
+                f"error: your code raised:\n{_model_traceback()}\n"
+                f"{_format(None, buf.getvalue())}"
+            )
         return _format(result, buf.getvalue())
 
     # --- microVM-bridged backend (hard isolation) ------------------------
@@ -317,17 +413,22 @@ class CodeMode:
         import shutil
         import uuid
         from pathlib import Path
+
         # A FRESH dir per run — reusing main.py confuses the VM's virtio-fs cache
         # (a host unlink+recreate can leave a stale "file gone" entry in the VM).
         run_dir = Path(self.sandbox.workdir) / ".codemode" / uuid.uuid4().hex[:12]
         run_dir.mkdir(parents=True, exist_ok=True)
         params = _params_of(self.registry, self.exposed)
         params_line = "_PARAMS = json.loads(%r)\n" % json.dumps(params)
-        (run_dir / "main.py").write_text(_VM_RUNTIME + "\n" + params_line
-                                         + "\n# --- user code ---\n"
-                                         + "async def __user__():\n"
-                                         + textwrap.indent(code or "pass", "    ")
-                                         + "\n_run(__user__)\n")
+        (run_dir / "main.py").write_text(
+            _VM_RUNTIME
+            + "\n"
+            + params_line
+            + "\n# --- user code ---\n"
+            + "async def __user__():\n"
+            + textwrap.indent(code or "pass", "    ")
+            + "\n_run(__user__)\n"
+        )
         rel = f".codemode/{run_dir.name}/main.py"
 
         done = asyncio.Event()
@@ -343,8 +444,9 @@ class CodeMode:
                         payload = json.loads(req.read_text())
                     except (OSError, ValueError):
                         continue
-                    result = await self._call_tool(payload.get("tool", ""),
-                                                   payload.get("args") or {})
+                    result = await self._call_tool(
+                        payload.get("tool", ""), payload.get("args") or {}
+                    )
                     resp = run_dir / req.name.replace("req-", "resp-")
                     resp.write_text(json.dumps({"result": result}))
                 await asyncio.sleep(0.01)
@@ -363,7 +465,7 @@ class CodeMode:
 
 
 # Runs inside the VM. Does file-RPC over /workspace/.codemode for each tool call.
-_VM_RUNTIME = '''\
+_VM_RUNTIME = """\
 import asyncio, json, os, time, traceback
 _DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)))
 _n = 0
@@ -425,4 +527,4 @@ def _run(user):
         try: shown = json.dumps(result, default=str, indent=2)
         except Exception: shown = str(result)
         _p("[result]\\n" + shown)
-'''
+"""

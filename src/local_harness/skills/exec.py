@@ -68,6 +68,7 @@ async def generate_with_skill(
     # can't do this at all (closed weights).
     if skill.adapter and getattr(caps, "lora_mode", None):
         from ..inference.lora import ensure_adapter, request_overrides
+
         await ensure_adapter(client, caps, skill.adapter)
         extra.update(request_overrides(caps, skill.adapter))
 

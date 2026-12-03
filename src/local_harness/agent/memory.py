@@ -13,7 +13,7 @@ from pathlib import Path
 @dataclass
 class MemoryEntry:
     id: int
-    kind: str   # episode | lesson | note | skill
+    kind: str  # episode | lesson | note | skill
     text: str
     run_id: str | None
     created_at: float
@@ -37,8 +37,9 @@ class Memory:
         )
         self._conn.commit()
 
-    def store(self, kind: str, text: str, run_id: str | None = None,
-              agreement: float | None = None) -> None:
+    def store(
+        self, kind: str, text: str, run_id: str | None = None, agreement: float | None = None
+    ) -> None:
         self._conn.execute(
             "INSERT INTO memories (kind, text, run_id, created_at, confidence) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -51,8 +52,10 @@ class Memory:
         if not words:
             return []
         match = " OR ".join(f'"{w}"' for w in words)
-        q = ("SELECT rowid, kind, text, run_id, created_at, confidence "
-             "FROM memories WHERE memories MATCH ?")
+        q = (
+            "SELECT rowid, kind, text, run_id, created_at, confidence "
+            "FROM memories WHERE memories MATCH ?"
+        )
         params: list = [match]
         if kind:
             q += " AND kind = ?"

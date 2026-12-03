@@ -80,6 +80,7 @@ class SteeringVector:
                 if isinstance(output, tuple):
                     return (steered,) + output[1:]
                 return steered
+
             return hook
 
         for li, vec in self.layers.items():
@@ -116,9 +117,9 @@ class ProbeReadout:
     """Aggregated probe scores: 0 = negative class, 1 = positive class."""
 
     name: str
-    score: float                 # mean over layers (and tokens, when attached)
+    score: float  # mean over layers (and tokens, when attached)
     per_layer: dict[int, float]
-    n_observations: int          # forward passes that contributed
+    n_observations: int  # forward passes that contributed
 
     def to_dict(self) -> dict:
         return {
@@ -141,7 +142,7 @@ class ActivationProbe:
     SteeringVector.apply)."""
 
     name: str
-    directions: dict[int, Any]   # layer index -> unit tensor [hidden]
+    directions: dict[int, Any]  # layer index -> unit tensor [hidden]
     thresholds: dict[int, float]
     scales: dict[int, float]
     _handles: list = field(default_factory=list, repr=False)
@@ -174,9 +175,7 @@ class ActivationProbe:
             proj_pos = pos[li] @ direction
             proj_neg = neg[li] @ direction
             thresholds[li] = float((proj_pos.mean() + proj_neg.mean()) / 2)
-            pooled = float(
-                torch.cat([proj_pos, proj_neg]).std(unbiased=False).clamp_min(1e-6)
-            )
+            pooled = float(torch.cat([proj_pos, proj_neg]).std(unbiased=False).clamp_min(1e-6))
             directions[li] = direction
             scales[li] = 1.0 / pooled
         return cls(name=name, directions=directions, thresholds=thresholds, scales=scales)
@@ -191,10 +190,7 @@ class ActivationProbe:
     def score_text(self, backend, text: str) -> ProbeReadout:
         """One forward pass; score the last-token representation per layer."""
         hidden = _last_token_hidden(backend, text)
-        per_layer = {
-            li: self._score_hidden(li, hidden[li + 1][0, -1, :])
-            for li in self.directions
-        }
+        per_layer = {li: self._score_hidden(li, hidden[li + 1][0, -1, :]) for li in self.directions}
         return ProbeReadout(
             name=self.name,
             score=sum(per_layer.values()) / len(per_layer),
@@ -221,9 +217,7 @@ class ActivationProbe:
             self._handles.append(layers[li].register_forward_hook(make_hook(li)))
 
     def readout(self) -> ProbeReadout:
-        per_layer = {
-            li: (sum(v) / len(v) if v else 0.5) for li, v in self._records.items()
-        }
+        per_layer = {li: (sum(v) / len(v) if v else 0.5) for li, v in self._records.items()}
         n = max((len(v) for v in self._records.values()), default=0)
         return ProbeReadout(
             name=self.name,

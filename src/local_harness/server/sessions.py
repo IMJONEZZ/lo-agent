@@ -99,9 +99,7 @@ class SessionManager:
             self.bus.publish_delta(run_id, t, {"text": text})
 
         def on_tool(name: str, phase: str) -> None:
-            self.bus.publish_delta(
-                run_id, TOOL_PROGRESS, {"name": name, "phase": phase}
-            )
+            self.bus.publish_delta(run_id, TOOL_PROGRESS, {"name": name, "phase": phase})
 
         def on_notice(msg: str) -> None:
             self.bus.publish_delta(run_id, NOTICE, {"message": msg})
@@ -140,9 +138,7 @@ class SessionManager:
         """Start a worker run for `task`, tagged as a child of `parent_run_id`."""
         run_id = self.bus.create_run(task)
         self._depth[run_id] = self._depth.get(parent_run_id, 0) + 1
-        self.bus.log.append(
-            parent_run_id, AGENT_SPAWNED, {"child_run_id": run_id, "task": task}
-        )
+        self.bus.log.append(parent_run_id, AGENT_SPAWNED, {"child_run_id": run_id, "task": task})
         self._spawn(
             run_id,
             self._drive(run_id, lambda a: a.run(task, run_id=run_id), preset=preset),
@@ -181,9 +177,7 @@ class SessionManager:
         rid = self._resolve_run(to_agent)
         if rid is None or not self.is_running(rid):
             return False
-        self._inbox.setdefault(rid, []).append(
-            f"[message from agent {from_run_id[:8]}] {content}"
-        )
+        self._inbox.setdefault(rid, []).append(f"[message from agent {from_run_id[:8]}] {content}")
         return True
 
     def _drain_inbox(self, run_id: str) -> list[str]:
@@ -252,9 +246,7 @@ class SessionManager:
 
     # --- lifecycle -------------------------------------------------------
 
-    def start(
-        self, task: str, preset: str | None = None, code_mode: bool | None = None
-    ) -> str:
+    def start(self, task: str, preset: str | None = None, code_mode: bool | None = None) -> str:
         """Create a run and drive an agent against it; returns the run_id."""
         run_id = self.bus.create_run(task)
         self._spawn(
@@ -299,9 +291,7 @@ class SessionManager:
         model access of its own, so the server — which owns the live client+caps —
         runs plan_search on its behalf. We borrow the agent factory's bound client
         and capabilities (it closes over them) rather than holding a second copy."""
-        agent = self._agent_for(
-            "__plan__", preset=None
-        )  # built only to reach its client/caps
+        agent = self._agent_for("__plan__", preset=None)  # built only to reach its client/caps
         messages = [Message(role="user", content=task)]
         candidates = await plan_search(agent.client, agent.caps, messages, n=n)
         return [{"text": c.text, "score": c.score} for c in candidates]
@@ -314,9 +304,7 @@ class SessionManager:
             # coroutine entry, bypassing _drive's except — so _drive can't always
             # log the terminal. A finalizer awaits the settled task and guarantees
             # exactly one terminal event regardless of when the cancel landed.
-            self._finalizers.add(
-                asyncio.ensure_future(self._ensure_terminal(run_id, task))
-            )
+            self._finalizers.add(asyncio.ensure_future(self._ensure_terminal(run_id, task)))
             return True
         return False
 
@@ -349,8 +337,9 @@ class SessionManager:
 
     # --- goal mode -------------------------------------------------------
 
-    def start_goal(self, condition, *, preset: str | None = None,
-                   code_mode: bool | None = None, **options) -> str:
+    def start_goal(
+        self, condition, *, preset: str | None = None, code_mode: bool | None = None, **options
+    ) -> str:
         """Start a new session for a goal; returns its run_id. The run's task is
         the goal's kickoff prompt, so round 1 is the run's first turn, and the
         session is named after the goal. `options` are goal_set_payload's."""
@@ -361,9 +350,16 @@ class SessionManager:
         self._spawn_goal(run_id, preset, code_mode, task_opens_round_1=True)
         return run_id
 
-    async def goal(self, run_id: str, action: str = "set", *, condition=None,
-                   preset: str | None = None, code_mode: bool | None = None,
-                   **options) -> dict | None:
+    async def goal(
+        self,
+        run_id: str,
+        action: str = "set",
+        *,
+        condition=None,
+        preset: str | None = None,
+        code_mode: bool | None = None,
+        **options,
+    ) -> dict | None:
         """Set, pause, resume or clear the run's goal; returns goal_summary().
         Raises KeyError for an unknown run, ValueError for a bad request, and
         GoalConflict when the action doesn't fit the session's state."""
@@ -401,9 +397,16 @@ class SessionManager:
         goal = goal_state(self.bus.log.events(run_id))
         if goal is None:
             return None
-        return {"condition": goal.condition, "status": goal.status, "round": goal.round,
-                "cap": goal.cap, "verify": goal.verify, "mode": goal.mode,
-                "reason": goal.last_reason, "running": self.goal_running(run_id)}
+        return {
+            "condition": goal.condition,
+            "status": goal.status,
+            "round": goal.round,
+            "cap": goal.cap,
+            "verify": goal.verify,
+            "mode": goal.mode,
+            "reason": goal.last_reason,
+            "running": self.goal_running(run_id),
+        }
 
     def take_queued(self, run_id: str) -> str:
         """The messages sent during the goal, joined into one; "" if there are none."""
@@ -415,22 +418,36 @@ class SessionManager:
 
     def _check_idle(self, run_id: str) -> None:
         if self.goal_running(run_id):
-            raise GoalConflict("a goal is already running in this session: pause or "
-                               "clear it first")
+            raise GoalConflict(
+                "a goal is already running in this session: pause or " "clear it first"
+            )
         if self.is_running(run_id):
-            raise GoalConflict("a turn is running in this session: wait for it to "
-                               "finish, or interrupt it, first")
+            raise GoalConflict(
+                "a turn is running in this session: wait for it to "
+                "finish, or interrupt it, first"
+            )
 
-    def _spawn_goal(self, run_id: str, preset: str | None, code_mode: bool | None,
-                    task_opens_round_1: bool = False) -> None:
+    def _spawn_goal(
+        self,
+        run_id: str,
+        preset: str | None,
+        code_mode: bool | None,
+        task_opens_round_1: bool = False,
+    ) -> None:
         self._goal_runs.add(run_id)
         self._spawn(run_id, self._drive_goal(run_id, preset, code_mode, task_opens_round_1))
 
-    async def _drive_goal(self, run_id: str, preset: str | None, code_mode: bool | None,
-                          task_opens_round_1: bool) -> None:
+    async def _drive_goal(
+        self, run_id: str, preset: str | None, code_mode: bool | None, task_opens_round_1: bool
+    ) -> None:
         try:
-            await drive_goal(self, run_id, preset=preset, code_mode=code_mode,
-                             task_opens_round_1=task_opens_round_1)
+            await drive_goal(
+                self,
+                run_id,
+                preset=preset,
+                code_mode=code_mode,
+                task_opens_round_1=task_opens_round_1,
+            )
         except asyncio.CancelledError:
             raise  # the interrupt finalizer ends the round and stops the goal
         except Exception as e:  # noqa: BLE001 — a bug in the loop; don't leave the goal active
@@ -438,8 +455,13 @@ class SessionManager:
                 self.bus.log.append(run_id, RUN_FAILED, {"error": f"{type(e).__name__}: {e}"})
             goal = goal_state(self.bus.log.events(run_id))
             if goal is not None and goal.active:
-                log_status(self.bus.log, run_id, PAUSED,
-                           f"the goal loop failed: {type(e).__name__}: {e}", goal.round)
+                log_status(
+                    self.bus.log,
+                    run_id,
+                    PAUSED,
+                    f"the goal loop failed: {type(e).__name__}: {e}",
+                    goal.round,
+                )
         finally:
             self._tasks.pop(run_id, None)
             self._goal_runs.discard(run_id)
@@ -492,8 +514,7 @@ class SessionManager:
                 continue
             if meta.status == "running":
                 log.append(meta.run_id, RUN_FAILED, {"error": "interrupted"})
-            log_status(log, meta.run_id, PAUSED, "lo stopped while the goal was active",
-                       goal.round)
+            log_status(log, meta.run_id, PAUSED, "lo stopped while the goal was active", goal.round)
 
     async def _drive(
         self,
@@ -503,9 +524,7 @@ class SessionManager:
         code_mode: bool | None = None,
     ) -> None:
         try:
-            agent = self._agent_for(
-                run_id, preset, code_mode
-            )  # may fail (upstream down)
+            agent = self._agent_for(run_id, preset, code_mode)  # may fail (upstream down)
             await call(agent)
         except asyncio.CancelledError:
             raise  # the interrupt finalizer guarantees the terminal event
@@ -514,9 +533,7 @@ class SessionManager:
             # in agent construction (no upstream client/caps) happens before that —
             # guarantee a terminal so subscribers don't hang.
             if self._needs_terminal(run_id):
-                self.bus.log.append(
-                    run_id, RUN_FAILED, {"error": f"{type(e).__name__}: {e}"}
-                )
+                self.bus.log.append(run_id, RUN_FAILED, {"error": f"{type(e).__name__}: {e}"})
         finally:
             self._tasks.pop(run_id, None)
 

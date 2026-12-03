@@ -93,7 +93,9 @@ _register(
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
             Step("/he", settle=0.3, label="menu filters"),
-            Step("\t" + ENTER, marker="keys & commands", timeout=10.0, label="complete + run /help"),
+            Step(
+                "\t" + ENTER, marker="keys & commands", timeout=10.0, label="complete + run /help"
+            ),
             Step(ESC, settle=0.3, label="close help"),
         ],
     )
@@ -106,8 +108,12 @@ _register(
         needs={"live-ok", "fs"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("!echo sim-shell-ok" + ENTER, marker="sim-shell-ok", timeout=15.0,
-                 label="shell artifact"),
+            Step(
+                "!echo sim-shell-ok" + ENTER,
+                marker="sim-shell-ok",
+                timeout=15.0,
+                label="shell artifact",
+            ),
             _chat_turn(label="turn carrying shell context"),
         ],
     )
@@ -120,13 +126,20 @@ _register(
         needs={"live-ok", "fs"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("/codemode off" + ENTER, marker="code-mode off", timeout=10.0,
-                 label="classic tool calls"),
-            Step("/mode plan" + ENTER, marker="agent preset: plan", timeout=10.0,
-                 label="switch to plan"),
+            Step(
+                "/codemode off" + ENTER,
+                marker="code-mode off",
+                timeout=10.0,
+                label="classic tool calls",
+            ),
+            Step(
+                "/mode plan" + ENTER,
+                marker="agent preset: plan",
+                timeout=10.0,
+                label="switch to plan",
+            ),
             Step(PLAN_TASK + ENTER, marker="plan ready", timeout=60.0, label="plan artifact"),
-            Step("/approve" + ENTER, marker="approved → build mode", timeout=10.0,
-                 label="approve"),
+            Step("/approve" + ENTER, marker="approved → build mode", timeout=10.0, label="approve"),
             Step("", marker=BUILD_DONE_MARKER, timeout=60.0, label="build turn finishes"),
         ],
     )
@@ -139,10 +152,19 @@ _register(
         needs={"live-ok", "interactive-permissions", "fs"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("/codemode off" + ENTER, marker="code-mode off", timeout=10.0,
-                 label="classic tool calls"),
-            Step(PERM_TASK + ENTER, on_permission="allow", marker="PERM-GRANTED",
-                 timeout=60.0, label="allow write_file"),
+            Step(
+                "/codemode off" + ENTER,
+                marker="code-mode off",
+                timeout=10.0,
+                label="classic tool calls",
+            ),
+            Step(
+                PERM_TASK + ENTER,
+                on_permission="allow",
+                marker="PERM-GRANTED",
+                timeout=60.0,
+                label="allow write_file",
+            ),
         ],
     )
 )
@@ -154,10 +176,19 @@ _register(
         needs={"live-ok", "interactive-permissions", "fs"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("/codemode off" + ENTER, marker="code-mode off", timeout=10.0,
-                 label="classic tool calls"),
-            Step(PERM_TASK + ENTER, on_permission="deny", marker="PERM-REFUSED",
-                 timeout=60.0, label="deny write_file"),
+            Step(
+                "/codemode off" + ENTER,
+                marker="code-mode off",
+                timeout=10.0,
+                label="classic tool calls",
+            ),
+            Step(
+                PERM_TASK + ENTER,
+                on_permission="deny",
+                marker="PERM-REFUSED",
+                timeout=60.0,
+                label="deny write_file",
+            ),
         ],
     )
 )
@@ -198,18 +229,23 @@ _register(
                 "SECOND-ANSWER",
                 label="turn 2 (same conversation)",
             ),
-            Step("/rewind" + ENTER, marker="Rewind — remove from the chosen point",
-                 timeout=10.0, label="picker opens"),
+            Step(
+                "/rewind" + ENTER,
+                marker="Rewind — remove from the chosen point",
+                timeout=10.0,
+                label="picker opens",
+            ),
             Step(ENTER, marker="rewound · tail archived", timeout=10.0, label="rewind"),
         ],
     )
 )
 
+
 def _len_run_ids(n: int):
     def check(app) -> None:
-        assert len(app._run_ids) == n, (
-            f"expected {n} sidebar rows, got {len(app._run_ids)}: {app._run_ids}"
-        )
+        assert (
+            len(app._run_ids) == n
+        ), f"expected {n} sidebar rows, got {len(app._run_ids)}: {app._run_ids}"
 
     return check
 
@@ -231,14 +267,15 @@ _register(
             ),
             Step(CTRL_T, marker="conversations:", timeout=10.0, label="open history"),
             Step("/", settle=0.3, label="focus the filter"),
-            Step("ond-answer", settle=0.5, label="narrow to one row",
-                 check=_len_run_ids(1)),
-            Step(ESC, settle=0.5, label="clear filter, back to the table",
-                 check=_len_run_ids(2)),
-            Step("r", marker="rename conversation", timeout=10.0,
-                 label="rename modal opens"),
-            Step(CTRL_U + "standup notes" + ENTER, marker="renamed", timeout=10.0,
-                 label="save the title"),
+            Step("ond-answer", settle=0.5, label="narrow to one row", check=_len_run_ids(1)),
+            Step(ESC, settle=0.5, label="clear filter, back to the table", check=_len_run_ids(2)),
+            Step("r", marker="rename conversation", timeout=10.0, label="rename modal opens"),
+            Step(
+                CTRL_U + "standup notes" + ENTER,
+                marker="renamed",
+                timeout=10.0,
+                label="save the title",
+            ),
         ],
     )
 )
@@ -255,8 +292,12 @@ _register(
             # event log; /inspect too early would truthfully say "no model calls
             # yet" (seen live vs glm-5.2 — the mock commits instantly).
             _chat_turn(settle=3.0),
-            Step("/inspect" + ENTER, marker="what each model call cost",
-                 timeout=10.0, label="inspector opens"),
+            Step(
+                "/inspect" + ENTER,
+                marker="what each model call cost",
+                timeout=10.0,
+                label="inspector opens",
+            ),
             Step(ESC, settle=0.3, label="close"),
         ],
     )
@@ -288,12 +329,24 @@ _register(
         needs={"live-ok"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("/mode explore" + ENTER, marker="agent preset: explore", timeout=10.0,
-                 label="to explore"),
-            Step("/mode nosuch" + ENTER, marker="presets:", timeout=10.0,
-                 label="unknown lists presets"),
-            Step("/mode build" + ENTER, marker="agent preset: build", timeout=10.0,
-                 label="back to build"),
+            Step(
+                "/mode explore" + ENTER,
+                marker="agent preset: explore",
+                timeout=10.0,
+                label="to explore",
+            ),
+            Step(
+                "/mode nosuch" + ENTER,
+                marker="presets:",
+                timeout=10.0,
+                label="unknown lists presets",
+            ),
+            Step(
+                "/mode build" + ENTER,
+                marker="agent preset: build",
+                timeout=10.0,
+                label="back to build",
+            ),
         ],
     )
 )
@@ -305,10 +358,18 @@ _register(
         needs={"live-ok"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("/theme osaka-midnight" + ENTER, marker="theme: osaka-midnight",
-                 timeout=10.0, label="switch"),
-            Step("/theme osaka-jade" + ENTER, marker="theme: osaka-jade",
-                 timeout=10.0, label="back to default"),
+            Step(
+                "/theme osaka-midnight" + ENTER,
+                marker="theme: osaka-midnight",
+                timeout=10.0,
+                label="switch",
+            ),
+            Step(
+                "/theme osaka-jade" + ENTER,
+                marker="theme: osaka-jade",
+                timeout=10.0,
+                label="back to default",
+            ),
         ],
     )
 )
@@ -321,8 +382,7 @@ _register(
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
             _chat_turn(),
-            Step("/export" + ENTER, marker="Markdown transcript", timeout=10.0,
-                 label="export"),
+            Step("/export" + ENTER, marker="Markdown transcript", timeout=10.0, label="export"),
         ],
     )
 )
@@ -336,8 +396,12 @@ _register(
         needs={"live-ok", "slow-stream"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("Count slowly from 1 to 500, one number per line." + ENTER,
-                 marker="7", timeout=60.0, label="stream starts"),
+            Step(
+                "Count slowly from 1 to 500, one number per line." + ENTER,
+                marker="7",
+                timeout=60.0,
+                label="stream starts",
+            ),
             Step(ESC, marker="interrupted — you can", timeout=15.0, label="interrupt"),
         ],
     )
@@ -351,8 +415,12 @@ _register(
         needs={"mock-only"},  # requires scripted misbehavior
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("List the files in this project." + ENTER, marker="RECOVERED-OK",
-                 timeout=45.0, label="import → teach → recover"),
+            Step(
+                "List the files in this project." + ENTER,
+                marker="RECOVERED-OK",
+                timeout=45.0,
+                label="import → teach → recover",
+            ),
         ],
     )
 )
@@ -366,9 +434,12 @@ _register(
         needs={"mock-only"},
         steps=[
             Step("", marker="unlocked here", timeout=30.0, label="booted"),
-            Step("List the files in this project." + ENTER,
-                 marker="doom loop", timeout=45.0,
-                 label="the doom-loop guard stops the loop"),
+            Step(
+                "List the files in this project." + ENTER,
+                marker="doom loop",
+                timeout=45.0,
+                label="the doom-loop guard stops the loop",
+            ),
         ],
     )
 )
@@ -383,8 +454,7 @@ _register(
             # A dead upstream auto-opens the Connect modal at boot; a user who
             # just wants to type dismisses it first.
             Step(ESC, settle=0.5, label="dismiss connect modal"),
-            Step("hello" + ENTER, marker="still unreachable", timeout=30.0,
-                 label="honest error"),
+            Step("hello" + ENTER, marker="still unreachable", timeout=30.0, label="honest error"),
         ],
     )
 )

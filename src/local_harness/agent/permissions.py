@@ -28,7 +28,7 @@ class Permissions:
     allow: list[str] = field(default_factory=list)
     ask: list[str] = field(default_factory=list)
     deny: list[str] = field(default_factory=list)
-    default: str = "ask"                  # allow | ask | deny when nothing matches
+    default: str = "ask"  # allow | ask | deny when nothing matches
     approver: Approver | None = None
     _session_allow: set[str] = field(default_factory=set)
 
@@ -44,8 +44,9 @@ class Permissions:
                 return "allow"
         return self.default
 
-    async def check(self, tool_name: str, arguments: str,
-                    confidence: float | None = None) -> tuple[bool, str]:
+    async def check(
+        self, tool_name: str, arguments: str, confidence: float | None = None
+    ) -> tuple[bool, str]:
         """Return (allowed, reason-if-denied). `confidence` is accepted and ignored
         for call-compatibility; permissions are a deterministic policy decision."""
         if tool_name in self._session_allow:
@@ -62,7 +63,7 @@ class Permissions:
         if inspect.isawaitable(result):
             result = await result
         if result:
-            self._session_allow.add(tool_name)   # remember the approval for this session
+            self._session_allow.add(tool_name)  # remember the approval for this session
             return True, ""
         return False, f"{tool_name} was not approved"
 
@@ -70,8 +71,16 @@ class Permissions:
 # Read-only tools run freely; anything that writes, runs shell, or hits the network asks.
 def default_permissions(approver: Approver | None = None) -> Permissions:
     return Permissions(
-        allow=["read_file", "list_dir", "calculator", "grep", "glob",
-               "session_search", "memory", "generate_constrained"],
+        allow=[
+            "read_file",
+            "list_dir",
+            "calculator",
+            "grep",
+            "glob",
+            "session_search",
+            "memory",
+            "generate_constrained",
+        ],
         default="ask",
         approver=approver,
     )

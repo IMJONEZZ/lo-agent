@@ -2,8 +2,19 @@ import httpx
 import pytest
 
 from local_harness.agent.tools import (
-    Tool, ToolRegistry, apply_patch, bash, builtin_tools, calculator, edit_file,
-    glob, grep, read_file, web_search, webfetch, write_file,
+    Tool,
+    ToolRegistry,
+    apply_patch,
+    bash,
+    builtin_tools,
+    calculator,
+    edit_file,
+    glob,
+    grep,
+    read_file,
+    web_search,
+    webfetch,
+    write_file,
 )
 
 _PATCH = (
@@ -38,8 +49,17 @@ async def test_registry_runs_async_tools():
     # an async tool fn is awaited transparently (the MCP/UTCP/webfetch case)
     async def aecho(text: str) -> str:
         return f"async:{text}"
-    reg = ToolRegistry([Tool("aecho", "async echo",
-                             {"type": "object", "properties": {"text": {"type": "string"}}}, aecho)])
+
+    reg = ToolRegistry(
+        [
+            Tool(
+                "aecho",
+                "async echo",
+                {"type": "object", "properties": {"text": {"type": "string"}}},
+                aecho,
+            )
+        ]
+    )
     assert await reg.execute("aecho", '{"text": "hi"}') == "async:hi"
 
 
@@ -69,8 +89,12 @@ async def test_bash_is_a_builtin_tool():
 
 async def test_webfetch_strips_html_to_text():
     def handler(request):
-        return httpx.Response(200, text="<html><body><h1>Hi</h1><script>x=1</script><p>world</p></body></html>",
-                              headers={"content-type": "text/html"})
+        return httpx.Response(
+            200,
+            text="<html><body><h1>Hi</h1><script>x=1</script><p>world</p></body></html>",
+            headers={"content-type": "text/html"},
+        )
+
     out = await webfetch("http://example.com", transport=httpx.MockTransport(handler))
     assert "Hi world" in out and "<" not in out and "x=1" not in out  # tags + scripts gone
 
@@ -81,9 +105,18 @@ async def test_web_search_defaults_to_keyless_wikipedia(monkeypatch):
     def handler(request):
         assert "wikipedia.org" in request.url.host
         assert dict(request.url.params).get("q") == "rivers"
-        return httpx.Response(200, json={"pages": [
-            {"title": "River", "key": "River",
-             "excerpt": "A <span class=\"searchmatch\">river</span> is a stream."}]})
+        return httpx.Response(
+            200,
+            json={
+                "pages": [
+                    {
+                        "title": "River",
+                        "key": "River",
+                        "excerpt": 'A <span class="searchmatch">river</span> is a stream.',
+                    }
+                ]
+            },
+        )
 
     out = await web_search("rivers", transport=httpx.MockTransport(handler))
     assert "River" in out and "en.wikipedia.org/wiki/River" in out
@@ -96,6 +129,7 @@ async def test_web_search_uses_configured_provider(monkeypatch):
     def handler(request):
         seen["q"] = dict(request.url.params).get("q")
         return httpx.Response(200, text="result one; result two")
+
     monkeypatch.setenv("LO_SEARCH_URL", "http://search.test/api")
     out = await web_search("rivers", transport=httpx.MockTransport(handler))
     assert seen["q"] == "rivers" and "result one" in out
@@ -104,11 +138,11 @@ async def test_web_search_uses_configured_provider(monkeypatch):
 def test_read_file_whole_and_line_range(tmp_path):
     p = tmp_path / "f.txt"
     p.write_text("l1\nl2\nl3\nl4\nl5\n")
-    assert read_file(str(p)) == "l1\nl2\nl3\nl4\nl5\n"          # unchanged default
+    assert read_file(str(p)) == "l1\nl2\nl3\nl4\nl5\n"  # unchanged default
     assert read_file(str(p), start_line=2, end_line=4) == "l2\nl3\nl4\n"
-    assert read_file(str(p), start_line=3) == "l3\nl4\nl5\n"     # open end
-    assert read_file(str(p), end_line=2) == "l1\nl2\n"           # open start
-    assert read_file(str(p), start_line=99) == ""                # past EOF
+    assert read_file(str(p), start_line=3) == "l3\nl4\nl5\n"  # open end
+    assert read_file(str(p), end_line=2) == "l1\nl2\n"  # open start
+    assert read_file(str(p), start_line=99) == ""  # past EOF
 
 
 async def test_read_file_line_range_via_registry(tmp_path):
@@ -135,8 +169,8 @@ def test_edit_file_replaces_unique_string(tmp_path):
 def test_edit_file_errors_on_missing_or_ambiguous(tmp_path):
     p = tmp_path / "f.py"
     p.write_text("a\na\nb\n")
-    assert edit_file(str(p), "nope", "x").startswith("error:")          # not found
-    assert "not unique" in edit_file(str(p), "a", "c")                  # 2 matches
+    assert edit_file(str(p), "nope", "x").startswith("error:")  # not found
+    assert "not unique" in edit_file(str(p), "a", "c")  # 2 matches
     assert edit_file(str(tmp_path / "missing"), "a", "b").startswith("error:")
 
 
@@ -159,12 +193,12 @@ def test_glob_finds_files(tmp_path):
 def test_grep_and_glob_honor_gitignore(tmp_path):
     (tmp_path / ".gitignore").write_text("*.log\nbuild/\n/dist\n!keep.log\n")
     (tmp_path / "src.py").write_text("TODO real")
-    (tmp_path / "a.log").write_text("TODO log")           # ignored (*.log)
-    (tmp_path / "keep.log").write_text("TODO kept")        # un-ignored (!keep.log)
+    (tmp_path / "a.log").write_text("TODO log")  # ignored (*.log)
+    (tmp_path / "keep.log").write_text("TODO kept")  # un-ignored (!keep.log)
     (tmp_path / "build").mkdir()
     (tmp_path / "build" / "o.py").write_text("TODO build")  # ignored (build/)
     (tmp_path / "dist").mkdir()
-    (tmp_path / "dist" / "d.py").write_text("TODO dist")    # ignored (/dist, root)
+    (tmp_path / "dist" / "d.py").write_text("TODO dist")  # ignored (/dist, root)
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "dist").mkdir()
     (tmp_path / "sub" / "dist" / "s.py").write_text("TODO subdist")  # kept (/dist anchored)
@@ -222,6 +256,7 @@ async def test_apply_patch_is_a_builtin(tmp_path):
     p.write_text("def add(a, b):\n    return a + b\n    pass\n")
     reg = ToolRegistry(builtin_tools())
     import json
+
     out = await reg.execute("apply_patch", json.dumps({"patch": _PATCH, "path": str(p)}))
     assert out.startswith("patched")
 

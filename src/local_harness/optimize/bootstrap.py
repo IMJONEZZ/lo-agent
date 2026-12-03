@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Awaitable, Callable
+from typing import Callable
 
 from ..inference.capabilities import Capabilities
 from ..inference.client import OpenAICompatClient
@@ -47,21 +47,28 @@ class FewShotProgram:
         return msgs
 
     async def run(self, client: OpenAICompatClient, input: str, seed: int = 1) -> str:
-        response = await client.chat(GenerationRequest(
-            messages=self.messages(input),
-            sampling=SamplingParams(temperature=self.temperature, max_tokens=self.max_tokens,
-                                     seed=seed, extra=dict(self.extra)),
-        ))
+        response = await client.chat(
+            GenerationRequest(
+                messages=self.messages(input),
+                sampling=SamplingParams(
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                    seed=seed,
+                    extra=dict(self.extra),
+                ),
+            )
+        )
         return response.text.strip()
 
     def to_dict(self) -> dict:
-        return {"instruction": self.instruction,
-                "demos": [{"input": d.input, "expected": d.expected} for d in self.demos]}
+        return {
+            "instruction": self.instruction,
+            "demos": [{"input": d.input, "expected": d.expected} for d in self.demos],
+        }
 
     @classmethod
     def from_dict(cls, d: dict) -> "FewShotProgram":
-        return cls(instruction=d["instruction"],
-                   demos=[Example(**e) for e in d.get("demos", [])])
+        return cls(instruction=d["instruction"], demos=[Example(**e) for e in d.get("demos", [])])
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(self.to_dict(), indent=2))
@@ -104,9 +111,13 @@ async def bootstrap_few_shot(
         output = await program.run(client, ex.input, seed=seed + i)
         if metric(output, ex) >= threshold:
             demos.append(Example(input=ex.input, expected=output))
-    return FewShotProgram(instruction=program.instruction, demos=demos,
-                          temperature=program.temperature, max_tokens=program.max_tokens,
-                          extra=dict(program.extra))
+    return FewShotProgram(
+        instruction=program.instruction,
+        demos=demos,
+        temperature=program.temperature,
+        max_tokens=program.max_tokens,
+        extra=dict(program.extra),
+    )
 
 
 async def instruction_search(
@@ -121,13 +132,19 @@ async def instruction_search(
     """Model-proposed instruction variants, picked by validation score."""
     candidates = [program.instruction]
     propose = GenerationRequest(
-        messages=[Message(role="user", content=(
-            "Rewrite this task instruction to be clearer and more effective for a "
-            "language model. Reply with only the rewritten instruction.\n\n"
-            f"Instruction: {program.instruction}"
-        ))],
-        sampling=SamplingParams(temperature=1.0, max_tokens=program.max_tokens,
-                                 extra=dict(program.extra)),
+        messages=[
+            Message(
+                role="user",
+                content=(
+                    "Rewrite this task instruction to be clearer and more effective for a "
+                    "language model. Reply with only the rewritten instruction.\n\n"
+                    f"Instruction: {program.instruction}"
+                ),
+            )
+        ],
+        sampling=SamplingParams(
+            temperature=1.0, max_tokens=program.max_tokens, extra=dict(program.extra)
+        ),
     )
     for i in range(num_candidates - 1):
         propose.sampling.seed = seed + 7919 * (i + 1)
@@ -138,9 +155,13 @@ async def instruction_search(
 
     best, best_score = program, -1.0
     for inst in candidates:
-        variant = FewShotProgram(instruction=inst, demos=program.demos,
-                                 temperature=program.temperature,
-                                 max_tokens=program.max_tokens, extra=dict(program.extra))
+        variant = FewShotProgram(
+            instruction=inst,
+            demos=program.demos,
+            temperature=program.temperature,
+            max_tokens=program.max_tokens,
+            extra=dict(program.extra),
+        )
         score = await evaluate(client, variant, valset, metric, seed=seed)
         if score > best_score:
             best, best_score = variant, score

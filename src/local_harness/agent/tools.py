@@ -31,12 +31,16 @@ def tool_search_schema(n_deferred: int) -> dict[str, Any]:
                 f"{n_deferred} more tools are available but not loaded to save context. "
                 "Search them by describing the capability you need (e.g. 'send a slack "
                 "message', 'query a postgres database'); the best matches are loaded and "
-                "become callable on your next step."),
+                "become callable on your next step."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string",
-                              "description": "what you want to do, in a few words"}},
+                    "query": {
+                        "type": "string",
+                        "description": "what you want to do, in a few words",
+                    }
+                },
                 "required": ["query"],
             },
         },
@@ -98,12 +102,15 @@ class ToolRegistry:
         con = sqlite3.connect(":memory:")
         try:
             con.execute("CREATE VIRTUAL TABLE t USING fts5(name, description)")
-            con.executemany("INSERT INTO t(name, description) VALUES (?, ?)",
-                            [(n, self._tools[n].description) for n in names])
+            con.executemany(
+                "INSERT INTO t(name, description) VALUES (?, ?)",
+                [(n, self._tools[n].description) for n in names],
+            )
             match = " OR ".join(f'"{w}"' for w in words)
             rows = con.execute(
                 "SELECT name, description FROM t WHERE t MATCH ? ORDER BY bm25(t) LIMIT ?",
-                (match, limit)).fetchall()
+                (match, limit),
+            ).fetchall()
         finally:
             con.close()
         return [(n, d) for n, d in rows]
@@ -171,11 +178,10 @@ def _slice_lines(text: str, start_line: int, end_line: int) -> str:
     lines = text.splitlines(keepends=True)
     lo = max(1, start_line or 1)
     hi = end_line or len(lines)
-    return "".join(lines[lo - 1:hi])
+    return "".join(lines[lo - 1 : hi])
 
 
-def read_file(path: str, start_line: int = 0, end_line: int = 0,
-              max_bytes: int = 65536) -> str:
+def read_file(path: str, start_line: int = 0, end_line: int = 0, max_bytes: int = 65536) -> str:
     # With a line range, read the whole file then slice (so the range is reachable
     # even past max_bytes) and bound the result; otherwise cap the raw read.
     if start_line or end_line:
@@ -202,7 +208,9 @@ def bash(command: str, timeout: int = 30) -> str:
     try:
         proc = subprocess.run(
             ["bash", "-c", command],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
         return f"error: command timed out after {timeout}s"
@@ -215,7 +223,9 @@ def bash(command: str, timeout: int = 30) -> str:
 def _html_to_text(html: str) -> str:
     html = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", html)
     html = re.sub(r"(?s)<[^>]+>", " ", html)
-    html = html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    html = (
+        html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    )
     return re.sub(r"\s+", " ", html).strip()
 
 
@@ -225,8 +235,11 @@ async def webfetch(url: str, transport: httpx.AsyncBaseTransport | None = None) 
         resp = await c.get(url, headers={"User-Agent": "local_harness/0.1"})
         resp.raise_for_status()
         ctype = resp.headers.get("content-type", "")
-        text = _html_to_text(resp.text) if "html" in ctype or resp.text.lstrip().startswith("<") \
+        text = (
+            _html_to_text(resp.text)
+            if "html" in ctype or resp.text.lstrip().startswith("<")
             else resp.text
+        )
     return _truncate_output(text)
 
 
@@ -239,13 +252,16 @@ async def _wikipedia_search(query: str, transport, limit: int = 6) -> str:
         resp = await c.get(
             "https://en.wikipedia.org/w/rest.php/v1/search/page",
             params={"q": query, "limit": limit},
-            headers={"User-Agent": "local_harness/0.1 (agent research)"})
+            headers={"User-Agent": "local_harness/0.1 (agent research)"},
+        )
         resp.raise_for_status()
         pages = resp.json().get("pages", [])
     if not pages:
         return f"no Wikipedia results for {query!r}. For broader web search, set LO_SEARCH_URL."
-    lines = [f"web_search results for {query!r} (source: Wikipedia; set LO_SEARCH_URL "
-             "for a general web provider):"]
+    lines = [
+        f"web_search results for {query!r} (source: Wikipedia; set LO_SEARCH_URL "
+        "for a general web provider):"
+    ]
     for p in pages:
         url = f"https://en.wikipedia.org/wiki/{p.get('key', '')}"
         excerpt = _html_to_text(p.get("excerpt") or p.get("description") or "")
@@ -331,7 +347,7 @@ def _find_block(lines: list[str], block: list[str], start: int) -> int:
     if not block:
         return -1
     for i in range(start, len(lines) - len(block) + 1):
-        if lines[i:i + len(block)] == block:
+        if lines[i : i + len(block)] == block:
             return i
     return -1
 
@@ -353,7 +369,7 @@ def _apply_unified_diff(text: str, patch: str) -> tuple[str | None, str | None]:
             idx = _find_block(lines, before, 0)  # hunks may be out of order
         if idx < 0:
             return None, f"hunk did not apply — context not found near: {before[0][:60]!r}"
-        lines[idx:idx + len(before)] = after
+        lines[idx : idx + len(before)] = after
         cursor = idx + len(after)
     trailing = "\n" if text.endswith("\n") or not text else ""
     return "\n".join(lines) + trailing, None
@@ -401,16 +417,21 @@ def _ignore_rule(pat: str) -> tuple[re.Pattern, bool, bool] | None:
     out, i = [], 0
     while i < len(pat):
         c = pat[i]
-        if pat[i:i + 3] == "**/":
-            out.append("(?:.*/)?"); i += 3
-        elif pat[i:i + 2] == "**":
-            out.append(".*"); i += 2
+        if pat[i : i + 3] == "**/":
+            out.append("(?:.*/)?")
+            i += 3
+        elif pat[i : i + 2] == "**":
+            out.append(".*")
+            i += 2
         elif c == "*":
-            out.append("[^/]*"); i += 1
+            out.append("[^/]*")
+            i += 1
         elif c == "?":
-            out.append("[^/]"); i += 1
+            out.append("[^/]")
+            i += 1
         else:
-            out.append(re.escape(c)); i += 1
+            out.append(re.escape(c))
+            i += 1
     body = "".join(out)
     prefix = "^" if anchored else "(?:^|.*/)"
     # match the path itself and anything beneath it (so a dir rule ignores its files)
@@ -505,15 +526,20 @@ def glob(pattern: str, path: str = ".") -> str:
 
 # --- NotebookEdit: edit Jupyter .ipynb cells without corrupting the JSON ------
 
-def _apply_notebook_edit(text: str, cell_index: int, source: str,
-                         cell_type: str, action: str) -> tuple[str, str]:
+
+def _apply_notebook_edit(
+    text: str, cell_index: int, source: str, cell_type: str, action: str
+) -> tuple[str, str]:
     nb = json.loads(text)
     cells = nb.setdefault("cells", [])
     i = int(cell_index)
 
     def _new_cell() -> dict:
-        c: dict[str, Any] = {"cell_type": cell_type, "metadata": {},
-                             "source": source.splitlines(keepends=True)}
+        c: dict[str, Any] = {
+            "cell_type": cell_type,
+            "metadata": {},
+            "source": source.splitlines(keepends=True),
+        }
         if cell_type == "code":
             c["outputs"] = []
             c["execution_count"] = None
@@ -536,11 +562,18 @@ def _apply_notebook_edit(text: str, cell_index: int, source: str,
         cells[i] = new
     else:
         raise ValueError(f"unknown action {action!r} — use replace/insert/delete")
-    return json.dumps(nb, indent=1) + "\n", f"{action}d cell {i} in the notebook ({len(cells)} cells)"
+    return json.dumps(
+        nb, indent=1
+    ) + "\n", f"{action}d cell {i} in the notebook ({len(cells)} cells)"
 
 
-def notebook_edit(path: str, cell_index: int = 0, source: str = "",
-                  cell_type: str = "code", action: str = "replace") -> str:
+def notebook_edit(
+    path: str,
+    cell_index: int = 0,
+    source: str = "",
+    cell_type: str = "code",
+    action: str = "replace",
+) -> str:
     p = Path(path)
     if not p.exists():
         return f"error: no such notebook: {path}"
@@ -553,6 +586,7 @@ def notebook_edit(path: str, cell_index: int = 0, source: str = "",
 
 
 # --- REPL: a persistent Python session (state across calls) -------------------
+
 
 class _ReplSessions:
     """Per-session persistent namespaces, in-process. A code block is exec'd in
@@ -567,6 +601,7 @@ class _ReplSessions:
         import contextlib
         import io as _io
         import traceback
+
         if reset or session not in self._ns:
             self._ns[session] = {"__name__": "__repl__"}
         ns = self._ns[session]
@@ -606,8 +641,13 @@ def builtin_tools(sandbox=None) -> list[Tool]:
     if sandbox is not None and getattr(sandbox, "kind", "host") != "host":
         import shlex
 
-        async def notebook_edit_fn(path: str, cell_index: int = 0, source: str = "",  # noqa: F811
-                                   cell_type: str = "code", action: str = "replace") -> str:
+        async def notebook_edit_fn(
+            path: str,
+            cell_index: int = 0,
+            source: str = "",  # noqa: F811
+            cell_type: str = "code",
+            action: str = "replace",
+        ) -> str:
             try:
                 text = await sandbox.read_file(path)
             except Exception as e:
@@ -622,8 +662,10 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         def repl_fn(code: str, session: str = "default", reset: bool = False) -> str:  # noqa: F811
             # the REPL execs in-process and cannot be confined to the microVM —
             # fall back to bash (which runs inside the sandbox) for isolated code.
-            return ("error: repl is disabled under the microVM sandbox (it runs in-process). "
-                    "Use bash to run code inside the sandbox instead.")
+            return (
+                "error: repl is disabled under the microVM sandbox (it runs in-process). "
+                "Use bash to run code inside the sandbox instead."
+            )
 
         async def bash_fn(command: str, timeout: int = 30) -> str:  # noqa: F811
             out, code = await sandbox.exec(command, timeout)
@@ -632,8 +674,12 @@ def builtin_tools(sandbox=None) -> list[Tool]:
                 out = f"[exit {code}]\n{out}".strip()
             return _truncate_output(out) if out else "[no output]"
 
-        async def read_file_fn(path: str, start_line: int = 0, end_line: int = 0,  # noqa: F811
-                               max_bytes: int = 65536) -> str:
+        async def read_file_fn(
+            path: str,
+            start_line: int = 0,
+            end_line: int = 0,  # noqa: F811
+            max_bytes: int = 65536,
+        ) -> str:
             try:
                 if start_line or end_line:  # read enough to reach the range, then slice
                     text = await sandbox.read_file(path, max(max_bytes, 1 << 21))
@@ -687,15 +733,18 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         async def grep_fn(pattern: str, path: str = ".", max_results: int = 200) -> str:  # noqa: F811
             out, _ = await sandbox.exec(
                 f"grep -rnI {_excl} -- {shlex.quote(pattern)} {shlex.quote(path)} 2>/dev/null "
-                f"| head -n {int(max_results)}")
+                f"| head -n {int(max_results)}"
+            )
             return out.strip() or "[no matches]"
 
         async def glob_fn(pattern: str, path: str = ".") -> str:  # noqa: F811
             # prune the same ignore dirs the host glob skips, then match by name
             out, _ = await sandbox.exec(
                 f"find {shlex.quote(path)} \\( {_prune} \\) -prune -o "
-                f"-name {shlex.quote(pattern)} -print 2>/dev/null | head -n 200")
+                f"-name {shlex.quote(pattern)} -print 2>/dev/null | head -n 200"
+            )
             return out.strip() or "[no matches]"
+
     return [
         Tool(
             name="calculator",
@@ -709,16 +758,22 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         ),
         Tool(
             name="read_file",
-            description=("Read a text file. Optional start_line/end_line (1-indexed, "
-                         "inclusive) return just that range."),
+            description=(
+                "Read a text file. Optional start_line/end_line (1-indexed, "
+                "inclusive) return just that range."
+            ),
             parameters={
                 "type": "object",
                 "properties": {
                     "path": {"type": "string"},
-                    "start_line": {"type": "integer",
-                                   "description": "first line to read (1-indexed); omit for start of file"},
-                    "end_line": {"type": "integer",
-                                 "description": "last line to read (inclusive); omit for end of file"},
+                    "start_line": {
+                        "type": "integer",
+                        "description": "first line to read (1-indexed); omit for start of file",
+                    },
+                    "end_line": {
+                        "type": "integer",
+                        "description": "last line to read (inclusive); omit for end of file",
+                    },
                 },
                 "required": ["path"],
             },
@@ -736,16 +791,20 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         ),
         Tool(
             name="apply_patch",
-            description=("Apply a unified diff (git-style @@ hunks) to a file. Hunks "
-                         "are matched by content, so line numbers need not be exact. "
-                         "Path comes from the +++ header unless you pass `path`. All "
-                         "or nothing: if a hunk fails to match, nothing is written."),
+            description=(
+                "Apply a unified diff (git-style @@ hunks) to a file. Hunks "
+                "are matched by content, so line numbers need not be exact. "
+                "Path comes from the +++ header unless you pass `path`. All "
+                "or nothing: if a hunk fails to match, nothing is written."
+            ),
             parameters={
                 "type": "object",
                 "properties": {
                     "patch": {"type": "string", "description": "the unified diff text"},
-                    "path": {"type": "string",
-                             "description": "target file; optional if the patch has a +++ header"},
+                    "path": {
+                        "type": "string",
+                        "description": "target file; optional if the patch has a +++ header",
+                    },
                 },
                 "required": ["patch"],
             },
@@ -799,9 +858,11 @@ def builtin_tools(sandbox=None) -> list[Tool]:
             description="Replace a unique old_string with new_string in a file.",
             parameters={
                 "type": "object",
-                "properties": {"path": {"type": "string"},
-                               "old_string": {"type": "string"},
-                               "new_string": {"type": "string"}},
+                "properties": {
+                    "path": {"type": "string"},
+                    "old_string": {"type": "string"},
+                    "new_string": {"type": "string"},
+                },
                 "required": ["path", "old_string", "new_string"],
             },
             fn=edit_file_fn,
@@ -829,14 +890,17 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         Tool(
             name="notebook_edit",
             description="Edit a Jupyter .ipynb cell without corrupting the JSON. "
-                        "action=replace|insert|delete; cell_index is 0-based; "
-                        "cell_type=code|markdown (outputs are preserved on replace).",
+            "action=replace|insert|delete; cell_index is 0-based; "
+            "cell_type=code|markdown (outputs are preserved on replace).",
             parameters={
                 "type": "object",
                 "properties": {
                     "path": {"type": "string"},
                     "cell_index": {"type": "integer"},
-                    "source": {"type": "string", "description": "new cell content (replace/insert)"},
+                    "source": {
+                        "type": "string",
+                        "description": "new cell content (replace/insert)",
+                    },
                     "cell_type": {"type": "string", "enum": ["code", "markdown"]},
                     "action": {"type": "string", "enum": ["replace", "insert", "delete"]},
                 },
@@ -847,14 +911,17 @@ def builtin_tools(sandbox=None) -> list[Tool]:
         Tool(
             name="repl",
             description="Run Python in a persistent session — variables, imports and "
-                        "state carry across calls (great for iterative data work). A "
-                        "trailing bare expression echoes its value. session names an "
-                        "interpreter; reset=true clears it.",
+            "state carry across calls (great for iterative data work). A "
+            "trailing bare expression echoes its value. session names an "
+            "interpreter; reset=true clears it.",
             parameters={
                 "type": "object",
                 "properties": {
                     "code": {"type": "string"},
-                    "session": {"type": "string", "description": "interpreter name (default 'default')"},
+                    "session": {
+                        "type": "string",
+                        "description": "interpreter name (default 'default')",
+                    },
                     "reset": {"type": "boolean", "description": "clear the session first"},
                 },
                 "required": ["code"],

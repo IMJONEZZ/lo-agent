@@ -19,8 +19,8 @@ from ..inference.capabilities import Capabilities
 
 
 class StageStatus(str, Enum):
-    NATIVE = "native"        # lowered to server params
-    EMULATED = "emulated"    # harness-side workaround (e.g. validate-and-retry)
+    NATIVE = "native"  # lowered to server params
+    EMULATED = "emulated"  # harness-side workaround (e.g. validate-and-retry)
     UNAVAILABLE = "unavailable"
 
 

@@ -38,12 +38,16 @@ def spawn_agents_tool(manager, parent_run_id: str) -> Tool:
             "descriptions; they run concurrently (sharing the working directory) and you "
             "receive each worker's answer. Use it to split a large job into independent "
             "parts (audit these files, research these topics, review these modules). Avoid "
-            "having two workers write the same file."),
+            "having two workers write the same file."
+        ),
         parameters={
             "type": "object",
             "properties": {
-                "tasks": {"type": "array", "items": {"type": "string"},
-                          "description": "self-contained subtasks to run in parallel"},
+                "tasks": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "self-contained subtasks to run in parallel",
+                },
                 "preset": {"type": "string", "description": "worker preset (default build)"},
             },
             "required": ["tasks"],
@@ -55,15 +59,19 @@ def spawn_agents_tool(manager, parent_run_id: str) -> Tool:
 def send_message_tool(manager, from_run_id: str) -> Tool:
     def send_message(to_agent: str, content: str) -> str:
         ok = manager.deliver_message(to_agent, from_run_id, content)
-        return (f"delivered to {to_agent}" if ok
-                else f"no running agent matches {to_agent!r} (it may have finished)")
+        return (
+            f"delivered to {to_agent}"
+            if ok
+            else f"no running agent matches {to_agent!r} (it may have finished)"
+        )
 
     return Tool(
         name=SEND_MESSAGE_NAME,
         description=(
             "Send a message to another running agent by its id (e.g. a sibling worker). "
             "It arrives at that agent's next step. Useful for handing a finding to a peer "
-            "mid-task. The recipient must still be running."),
+            "mid-task. The recipient must still be running."
+        ),
         parameters={
             "type": "object",
             "properties": {

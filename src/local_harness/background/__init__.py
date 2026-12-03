@@ -5,5 +5,12 @@ from .propose import propose_actions
 from .reflect import reflect
 from .induce import induce_skills
 
-__all__ = ["auto_skills", "background_cycle", "consolidate", "induce_skills",
-           "propose_actions", "reflect", "summarize_cycle"]
+__all__ = [
+    "auto_skills",
+    "background_cycle",
+    "consolidate",
+    "induce_skills",
+    "propose_actions",
+    "reflect",
+    "summarize_cycle",
+]

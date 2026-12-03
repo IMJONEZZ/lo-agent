@@ -7,7 +7,10 @@ turn log), not in CI; here we cover the host backend and the routing contract.
 import pytest
 
 from local_harness.sandbox import (
-    HostSandbox, Sandbox, SandboxUnavailable, make_sandbox,
+    HostSandbox,
+    Sandbox,
+    SandboxUnavailable,
+    make_sandbox,
 )
 from local_harness.agent.tools import ToolRegistry, builtin_tools
 
@@ -44,12 +47,14 @@ async def test_host_sandbox_file_ops_confined_to_workdir(tmp_path):
     assert "b.txt" in await sb.list_dir("a")
     # cannot escape the workdir root
     import pytest as _pytest
+
     with _pytest.raises(ValueError):
         await sb.read_file("../../etc/passwd")
 
 
 class _FakeBox(Sandbox):
     """A non-host sandbox that records routing (no real VM)."""
+
     kind = "microvm"
 
     def __init__(self):
@@ -84,12 +89,14 @@ async def test_file_tools_route_through_a_non_host_sandbox():
     box = _FakeBox()
     reg = ToolRegistry(builtin_tools(sandbox=box))
     import json
+
     await reg.execute("write_file", json.dumps({"path": "x.py", "content": "v = 1\n"}))
-    assert box.files["x.py"] == "v = 1\n"                       # write went to the sandbox
+    assert box.files["x.py"] == "v = 1\n"  # write went to the sandbox
     assert "v = 1" in await reg.execute("read_file", json.dumps({"path": "x.py"}))
-    await reg.execute("edit_file", json.dumps(
-        {"path": "x.py", "old_string": "v = 1", "new_string": "v = 99"}))
-    assert box.files["x.py"] == "v = 99\n"                      # edit routed read+write
+    await reg.execute(
+        "edit_file", json.dumps({"path": "x.py", "old_string": "v = 1", "new_string": "v = 99"})
+    )
+    assert box.files["x.py"] == "v = 99\n"  # edit routed read+write
     assert "ran-in-vm: grep" in (await reg.execute("grep", json.dumps({"pattern": "v"})))
 
 

@@ -30,7 +30,7 @@ async def probe_lora(client, caps) -> None:
         caps.lora_mode = "vllm"  # runtime-loadable when the server enabled LoRA
         return
     if caps.server == "llama.cpp":  # NOT lmstudio (it's built on llama.cpp but can't
-        try:                        # runtime-swap LoRA — merge-offline only)
+        try:  # runtime-swap LoRA — merge-offline only)
             r = await client.get("/lora-adapters")
             data = r.json() if r.status_code == 200 else None
             # The genuine llama.cpp endpoint returns a JSON LIST of adapter objects
@@ -66,8 +66,9 @@ async def ensure_adapter(client, caps, adapter: str) -> None:
     except httpx.HTTPError:
         pass
     try:  # best-effort load; a failure surfaces on the actual generation request
-        await client.post("/v1/load_lora_adapter",
-                          json={"lora_name": name, "lora_path": path or name})
+        await client.post(
+            "/v1/load_lora_adapter", json={"lora_name": name, "lora_path": path or name}
+        )
     except httpx.HTTPError:
         pass
 

@@ -37,9 +37,7 @@ from local_harness.jlens.model_reader import ReadoutWeights
 class LensReadout:
     def __init__(self, weights: ReadoutWeights, lens: JacobianLensGGUF) -> None:
         if weights.d_model != lens.d_model:
-            raise ValueError(
-                f"model d_model={weights.d_model} but lens d_model={lens.d_model}"
-            )
+            raise ValueError(f"model d_model={weights.d_model} but lens d_model={lens.d_model}")
         self.weights = weights
         self.lens = lens
         # gamma ⊙ W_U rows are the readout directions in final-layer space
@@ -93,7 +91,9 @@ class LensReadout:
         for s in range(0, T, chunk):
             rows = logits[s : s + chunk]
             srt = np.sort(rows, axis=-1)  # ascending
-            targets = np.take_along_axis(rows, np.broadcast_to(ids, (rows.shape[0], ids.shape[0])), axis=-1)
+            targets = np.take_along_axis(
+                rows, np.broadcast_to(ids, (rows.shape[0], ids.shape[0])), axis=-1
+            )
             # rank = number of strictly greater entries
             gt = vocab - np.stack(
                 [np.searchsorted(srt[i], targets[i], side="right") for i in range(rows.shape[0])]
@@ -116,7 +116,9 @@ class LensReadout:
                 v = v / n
         return v.astype(np.float32)
 
-    def steer_vector(self, layer: int, token_id: int, alpha: float, *, h_rms: float | None = None) -> np.ndarray:
+    def steer_vector(
+        self, layer: int, token_id: int, alpha: float, *, h_rms: float | None = None
+    ) -> np.ndarray:
         """Additive steering vector ``alpha * scale * v̂_t``.
 
         ``alpha`` is in units of the layer's typical residual RMS-norm
@@ -143,7 +145,7 @@ class LensReadout:
         v_a = self.lens_vector(layer, token_a, unit=False)
         v_b = self.lens_vector(layer, token_b, unit=False)
         V = np.stack([v_a, v_b], axis=1)  # [d, 2]
-        Vp = np.linalg.pinv(V)            # [2, d]
+        Vp = np.linalg.pinv(V)  # [2, d]
         S = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float32)
         A = V @ (S - np.eye(2, dtype=np.float32))  # [d, 2]
         return A.astype(np.float32), Vp.astype(np.float32)
@@ -191,8 +193,8 @@ class LensReadout:
             else:
                 cand = np.argpartition(-np.abs(scores), candidates)[:candidates]
             # exact normalized scores for candidates only
-            U = self._wu_gamma[cand]                       # [c, d]
-            Vc = U if J is None else U @ J                 # [c, d] rows = v_t
+            U = self._wu_gamma[cand]  # [c, d]
+            Vc = U if J is None else U @ J  # [c, d] rows = v_t
             norms = np.linalg.norm(Vc, axis=1) + 1e-12
             nscores = scores[cand] / norms
             best = int(cand[int(np.argmax(nscores))])
@@ -207,7 +209,14 @@ class LensReadout:
                 coef = np.maximum(coef, 0.0)
             r = h - V @ coef
             explained = 1.0 - float(r @ r) / h_ss
-            results.append({"token": best, "coeff": float(coef[-1]), "score": float(np.max(nscores)), "explained": explained})
+            results.append(
+                {
+                    "token": best,
+                    "coeff": float(coef[-1]),
+                    "score": float(np.max(nscores)),
+                    "explained": explained,
+                }
+            )
 
         # final coefficients (post re-fit) back-fill
         if atoms:
@@ -229,10 +238,10 @@ class LensReadout:
 class SliceGrid:
     """Top-k grid over (position, layer) plus rank data for tracked tokens."""
 
-    layers: list[int]                 # readout layers, ascending
-    top_ids: np.ndarray               # [T, L, K] int32
-    top_logits: np.ndarray            # [T, L, K] float32
-    norms: dict[int, float]           # layer -> median residual norm (steering scale)
+    layers: list[int]  # readout layers, ascending
+    top_ids: np.ndarray  # [T, L, K] int32
+    top_logits: np.ndarray  # [T, L, K] float32
+    norms: dict[int, float]  # layer -> median residual norm (steering scale)
 
 
 def compute_grid(

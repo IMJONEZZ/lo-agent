@@ -78,9 +78,7 @@ class ProxyEngine:
             self._bias_cache[profile_name] = stage
         return self._bias_cache[profile_name]
 
-    async def _resolve_pipeline(
-        self, ext: dict, body: dict
-    ) -> tuple[dict, Skill | None, bool]:
+    async def _resolve_pipeline(self, ext: dict, body: dict) -> tuple[dict, Skill | None, bool]:
         """Returns (body_params, validation_skill, emulated)."""
         pipeline = LogitPipeline()
         skill: Skill | None = None
@@ -98,9 +96,7 @@ class ProxyEngine:
             if schema:
                 skill = Skill(name="client_schema", json_schema=schema)
                 if self.caps.grammar is None and self.caps.server != "llama.cpp":
-                    body.pop(
-                        "response_format", None
-                    )  # upstream can't enforce; we emulate
+                    body.pop("response_format", None)  # upstream can't enforce; we emulate
                     emulated = True
         if ext.get("samplers"):
             pipeline.add(SamplerChain(ext["samplers"]))
@@ -109,9 +105,7 @@ class ProxyEngine:
 
         plan = pipeline.resolve(self.caps)
         grammar_status = plan.status_of("grammar")
-        emulated = emulated or (
-            grammar_status is not None and grammar_status.value == "emulated"
-        )
+        emulated = emulated or (grammar_status is not None and grammar_status.value == "emulated")
         return plan.body_params, skill, emulated
 
     # --- request handling ----------------------------------------------------
@@ -195,9 +189,7 @@ class ProxyEngine:
                 v = validator.validate(message)
                 if v.rescued:
                     choice = raw["choices"][0]
-                    choice["message"]["tool_calls"] = [
-                        tc.to_dict() for tc in v.tool_calls
-                    ]
+                    choice["message"]["tool_calls"] = [tc.to_dict() for tc in v.tool_calls]
                     choice["finish_reason"] = "tool_calls"
                     self.log.append(
                         run_id,
@@ -237,9 +229,7 @@ class ProxyEngine:
                                 }
                             )
                     else:
-                        messages_work.append(
-                            {"role": "user", "content": v.nudge.content}
-                        )
+                        messages_work.append({"role": "user", "content": v.nudge.content})
                     continue
 
             if skill is not None and emulated and not message.tool_calls:
@@ -259,9 +249,7 @@ class ProxyEngine:
                     continue
             break
 
-        answer = (raw.get("choices", [{}])[0].get("message", {}) or {}).get(
-            "content"
-        ) or ""
+        answer = (raw.get("choices", [{}])[0].get("message", {}) or {}).get("content") or ""
         self.log.append(run_id, RUN_COMPLETED, {"answer": answer})
         return raw
 

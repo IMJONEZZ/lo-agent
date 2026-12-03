@@ -25,8 +25,13 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------- control vector ------- #
 
 
-def build_control_vector(readout, specs: list[dict], *, layers: list[int] | None = None,
-                         norms: dict[int, float] | None = None) -> dict[int, np.ndarray]:
+def build_control_vector(
+    readout,
+    specs: list[dict],
+    *,
+    layers: list[int] | None = None,
+    norms: dict[int, float] | None = None,
+) -> dict[int, np.ndarray]:
     """Per-layer additive direction from steer specs.
 
     For each steer spec, adds ``alpha · h_rms · v̂_t`` at each fitted layer in
@@ -37,8 +42,10 @@ def build_control_vector(readout, specs: list[dict], *, layers: list[int] | None
     out: dict[int, np.ndarray] = {}
     for spec in specs:
         if spec.get("type") != "steer":
-            raise ValueError("control vectors are additive — only 'steer' specs "
-                             "(use export_abliterated for ablate/swap)")
+            raise ValueError(
+                "control vectors are additive — only 'steer' specs "
+                "(use export_abliterated for ablate/swap)"
+            )
         tid = int(spec["token_id"])
         alpha = float(spec.get("alpha", 2.0))
         lr = spec.get("layers")
@@ -52,10 +59,15 @@ def build_control_vector(readout, specs: list[dict], *, layers: list[int] | None
     return out
 
 
-def export_control_vector(readout, specs: list[dict], out_path: str, *,
-                          layers: list[int] | None = None,
-                          norms: dict[int, float] | None = None,
-                          model_hint: str = "") -> str:
+def export_control_vector(
+    readout,
+    specs: list[dict],
+    out_path: str,
+    *,
+    layers: list[int] | None = None,
+    norms: dict[int, float] | None = None,
+    model_hint: str = "",
+) -> str:
     """Write a llama.cpp control-vector GGUF (``direction.{layer}`` F32, 1-based).
 
     llama.cpp indexes control layers 1..n_layer (layer 0 is unused), so a lens
@@ -90,7 +102,7 @@ def abliterate_matrix(W: np.ndarray, directions: np.ndarray) -> np.ndarray:
     the (orthonormalized) directions kills the model's ability to emit those
     concepts. ``directions``: ``[d_model, r]`` (unit-ish); returns W'.
     """
-    Q, _ = np.linalg.qr(directions)            # orthonormal basis [d_model, r]
+    Q, _ = np.linalg.qr(directions)  # orthonormal basis [d_model, r]
     # W' = (I - Q Qᵀ) W  — remove the direction-span component of each column
     return (W - Q @ (Q.T @ W)).astype(W.dtype, copy=False)
 
@@ -124,8 +136,12 @@ def _copy_gguf_metadata(reader, writer) -> None:
                 if elem == GT.STRING:
                     vals = [bytes(field.parts[i]).decode("utf-8", "replace") for i in field.data]
                 else:
-                    vals = [field.parts[i][0].item() if hasattr(field.parts[i][0], "item")
-                            else field.parts[i][0] for i in field.data]
+                    vals = [
+                        field.parts[i][0].item()
+                        if hasattr(field.parts[i][0], "item")
+                        else field.parts[i][0]
+                        for i in field.data
+                    ]
                 writer.add_array(key, vals)
             elif vtype == GT.STRING:
                 writer.add_string(key, str(field.contents()))
@@ -135,9 +151,15 @@ def _copy_gguf_metadata(reader, writer) -> None:
             logger.debug("skip metadata %s: %s", key, e)
 
 
-def export_abliterated(model_gguf: str, readout, token_ids: list[int], out_path: str, *,
-                       tensors=("attn_output.weight", "ffn_down.weight", "token_embd.weight"),
-                       progress: bool = True) -> str:
+def export_abliterated(
+    model_gguf: str,
+    readout,
+    token_ids: list[int],
+    out_path: str,
+    *,
+    tensors=("attn_output.weight", "ffn_down.weight", "token_embd.weight"),
+    progress: bool = True,
+) -> str:
     """Write a new GGUF with writer matrices orthogonalized against the concept.
 
     Reads every tensor from ``model_gguf``; for tensors whose name contains one

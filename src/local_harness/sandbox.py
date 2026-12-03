@@ -148,9 +148,7 @@ class MicrosandboxSandbox(Sandbox):
     async def exec(self, command: str, timeout: int = 30) -> tuple[str, int]:
         try:
             sb = await self._ensure()
-            r = await sb.exec(
-                "/bin/bash", ["-lc", command], cwd=VM_ROOT, timeout=timeout
-            )
+            r = await sb.exec("/bin/bash", ["-lc", command], cwd=VM_ROOT, timeout=timeout)
         except Exception as e:  # surface the real reason; the turn shouldn't crash
             return f"error: sandbox exec failed: {type(e).__name__}: {e}", 1
         out = r.stdout_text
@@ -189,9 +187,7 @@ class MicrosandboxSandbox(Sandbox):
 
         sb = await self._ensure()
         entries = await sb.fs.list(self._vm_path(path))
-        return (
-            "\n".join(sorted(posixpath.basename(e.path) for e in entries)) or "[empty]"
-        )
+        return "\n".join(sorted(posixpath.basename(e.path) for e in entries)) or "[empty]"
 
     async def aclose(self) -> None:
         if self._sb is not None:
@@ -206,10 +202,7 @@ def microvm_ready() -> tuple[bool, str]:
     """(ready, reason-if-not) for the microVM backend on this host."""
     if os.name == "posix" and not Path("/dev/kvm").exists() and not _is_apple_silicon():
         return False, "no /dev/kvm (enable virtualization) and not macOS Apple Silicon"
-    if (
-        shutil.which("msb") is None
-        and not Path.home().joinpath(".microsandbox/bin/msb").exists()
-    ):
+    if shutil.which("msb") is None and not Path.home().joinpath(".microsandbox/bin/msb").exists():
         return False, "msb runtime not installed — run: lo sandbox install"
     try:
         import microsandbox  # noqa: F401
@@ -239,11 +232,7 @@ def make_sandbox(
         if ready:
             return MicrosandboxSandbox(workdir, **kw)
         if fail_closed:
-            raise SandboxUnavailable(
-                f"microVM sandbox requested but unavailable: {why}"
-            )
-        warnings.warn(
-            f"microVM sandbox unavailable ({why}); running UNSANDBOXED on host"
-        )
+            raise SandboxUnavailable(f"microVM sandbox requested but unavailable: {why}")
+        warnings.warn(f"microVM sandbox unavailable ({why}); running UNSANDBOXED on host")
         return HostSandbox(workdir)
     raise ValueError(f"unknown sandbox kind: {kind!r}")

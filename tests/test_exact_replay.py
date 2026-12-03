@@ -20,14 +20,21 @@ def _capturing_client(sent: list):
     def fn(body):
         sent.append(body)
         return chat_response(content="done")
+
     return OpenAICompatClient("http://t", "m", transport=MockLlamaCpp(chat_fn=fn).transport())
 
 
 async def _run(server: str, **agent_kwargs):
     sent: list = []
     log = EventLog(":memory:")
-    agent = Agent(_capturing_client(sent), ToolRegistry(builtin_tools()), log,
-                  capabilities=Capabilities(server=server), base_seed=1, **agent_kwargs)
+    agent = Agent(
+        _capturing_client(sent),
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=Capabilities(server=server),
+        base_seed=1,
+        **agent_kwargs,
+    )
     result = await agent.run("say done")
     logged = [e.payload["request_body"] for e in log.events(result.run_id, type=MODEL_CALL)]
     return sent, logged, log, result.run_id
@@ -59,8 +66,14 @@ async def test_the_log_holds_the_body_that_was_streamed():
     caps = Capabilities(server="llama.cpp", logprobs=True)
     sent: list = []
     log = EventLog(":memory:")
-    agent = Agent(_capturing_client(sent), ToolRegistry(builtin_tools()), log,
-                  capabilities=caps, base_seed=1, on_token=lambda kind, text: None)
+    agent = Agent(
+        _capturing_client(sent),
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=caps,
+        base_seed=1,
+        on_token=lambda kind, text: None,
+    )
     result = await agent.run("say done")
     logged = [e.payload["request_body"] for e in log.events(result.run_id, type=MODEL_CALL)]
     assert sent[0].get("stream") is True and "logprobs" not in sent[0]
@@ -71,13 +84,16 @@ async def test_the_log_holds_the_body_that_was_streamed():
 async def test_busy_slots_counts_other_requests():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/slots":
-            return httpx.Response(200, json=[{"id": 0, "is_processing": True},
-                                             {"id": 1, "is_processing": False}])
+            return httpx.Response(
+                200, json=[{"id": 0, "is_processing": True}, {"id": 1, "is_processing": False}]
+            )
         return httpx.Response(404)
+
     client = OpenAICompatClient("http://t", "m", transport=httpx.MockTransport(handler))
     assert await busy_slots(client) == 1
-    quiet = OpenAICompatClient("http://t", "m", transport=httpx.MockTransport(
-        lambda r: httpx.Response(404)))
+    quiet = OpenAICompatClient(
+        "http://t", "m", transport=httpx.MockTransport(lambda r: httpx.Response(404))
+    )
     assert await busy_slots(quiet) is None
 
 
@@ -94,6 +110,7 @@ async def test_a_server_that_rejects_cache_prompt_still_gets_its_turn():
 
     def handler(request: httpx.Request) -> httpx.Response:
         import json as _json
+
         if request.url.path == "/v1/chat/completions":
             out = fn(_json.loads(request.content))
             return out if isinstance(out, httpx.Response) else httpx.Response(200, json=out)
@@ -101,8 +118,13 @@ async def test_a_server_that_rejects_cache_prompt_still_gets_its_turn():
 
     client = OpenAICompatClient("http://t", "m", transport=httpx.MockTransport(handler))
     log = EventLog(":memory:")
-    agent = Agent(client, ToolRegistry(builtin_tools()), log,
-                  capabilities=Capabilities(server="lmstudio"), base_seed=1)
+    agent = Agent(
+        client,
+        ToolRegistry(builtin_tools()),
+        log,
+        capabilities=Capabilities(server="lmstudio"),
+        base_seed=1,
+    )
     result = await agent.run("say done")
     assert result.status == "completed"
     assert "cache_prompt" in sent[0] and "cache_prompt" not in sent[-1]

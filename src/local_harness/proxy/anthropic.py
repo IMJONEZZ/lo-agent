@@ -36,36 +36,51 @@ def anthropic_to_openai(body: dict[str, Any]) -> dict[str, Any]:
             if btype == "text":
                 texts.append(block.get("text", ""))
             elif btype == "tool_use":
-                tool_calls.append({
-                    "id": block["id"], "type": "function",
-                    "function": {"name": block["name"],
-                                 "arguments": json.dumps(block.get("input", {}))},
-                })
+                tool_calls.append(
+                    {
+                        "id": block["id"],
+                        "type": "function",
+                        "function": {
+                            "name": block["name"],
+                            "arguments": json.dumps(block.get("input", {})),
+                        },
+                    }
+                )
             elif btype == "tool_result":
                 rc = block.get("content", "")
                 if isinstance(rc, list):
                     rc = "\n".join(b.get("text", "") for b in rc if isinstance(b, dict))
-                messages.append({"role": "tool", "content": rc,
-                                 "tool_call_id": block.get("tool_use_id", "")})
+                messages.append(
+                    {"role": "tool", "content": rc, "tool_call_id": block.get("tool_use_id", "")}
+                )
             # thinking blocks from prior turns are dropped: local models
             # regenerate their own reasoning
         if role == "assistant" and tool_calls:
-            messages.append({"role": "assistant",
-                             "content": "\n".join(texts) or None,
-                             "tool_calls": tool_calls})
+            messages.append(
+                {"role": "assistant", "content": "\n".join(texts) or None, "tool_calls": tool_calls}
+            )
         elif texts:
             messages.append({"role": role, "content": "\n".join(texts)})
 
     out["messages"] = messages
     if body.get("tools"):
         out["tools"] = [
-            {"type": "function",
-             "function": {"name": t["name"], "description": t.get("description", ""),
-                          "parameters": t.get("input_schema", {"type": "object"})}}
+            {
+                "type": "function",
+                "function": {
+                    "name": t["name"],
+                    "description": t.get("description", ""),
+                    "parameters": t.get("input_schema", {"type": "object"}),
+                },
+            }
             for t in body["tools"]
         ]
-    for src, dst in (("max_tokens", "max_tokens"), ("temperature", "temperature"),
-                     ("top_p", "top_p"), ("stop_sequences", "stop")):
+    for src, dst in (
+        ("max_tokens", "max_tokens"),
+        ("temperature", "temperature"),
+        ("top_p", "top_p"),
+        ("stop_sequences", "stop"),
+    ):
         if src in body:
             out[dst] = body[src]
     if "harness" in body:
@@ -82,8 +97,9 @@ def openai_to_anthropic(resp: dict[str, Any], requested_model: str) -> dict[str,
     content: list[dict[str, Any]] = []
 
     if message.get("reasoning_content"):
-        content.append({"type": "thinking", "thinking": message["reasoning_content"],
-                        "signature": ""})
+        content.append(
+            {"type": "thinking", "thinking": message["reasoning_content"], "signature": ""}
+        )
     if message.get("content"):
         content.append({"type": "text", "text": message["content"]})
     for tc in message.get("tool_calls") or []:
@@ -92,8 +108,14 @@ def openai_to_anthropic(resp: dict[str, Any], requested_model: str) -> dict[str,
             args = json.loads(fn.get("arguments") or "{}")
         except json.JSONDecodeError:
             args = {}
-        content.append({"type": "tool_use", "id": tc.get("id", uuid.uuid4().hex[:12]),
-                        "name": fn.get("name", ""), "input": args})
+        content.append(
+            {
+                "type": "tool_use",
+                "id": tc.get("id", uuid.uuid4().hex[:12]),
+                "name": fn.get("name", ""),
+                "input": args,
+            }
+        )
 
     usage = resp.get("usage") or {}
     return {
@@ -104,8 +126,10 @@ def openai_to_anthropic(resp: dict[str, Any], requested_model: str) -> dict[str,
         "content": content,
         "stop_reason": _STOP_REASON.get(choice.get("finish_reason"), "end_turn"),
         "stop_sequence": None,
-        "usage": {"input_tokens": usage.get("prompt_tokens", 0),
-                  "output_tokens": usage.get("completion_tokens", 0)},
+        "usage": {
+            "input_tokens": usage.get("prompt_tokens", 0),
+            "output_tokens": usage.get("completion_tokens", 0),
+        },
     }
 
 
@@ -120,40 +144,84 @@ def anthropic_sse(message: dict[str, Any]) -> Iterator[str]:
     yield _event("message_start", {"type": "message_start", "message": skeleton})
     for index, block in enumerate(message["content"]):
         if block["type"] == "text":
-            yield _event("content_block_start", {
-                "type": "content_block_start", "index": index,
-                "content_block": {"type": "text", "text": ""}})
-            yield _event("content_block_delta", {
-                "type": "content_block_delta", "index": index,
-                "delta": {"type": "text_delta", "text": block["text"]}})
+            yield _event(
+                "content_block_start",
+                {
+                    "type": "content_block_start",
+                    "index": index,
+                    "content_block": {"type": "text", "text": ""},
+                },
+            )
+            yield _event(
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {"type": "text_delta", "text": block["text"]},
+                },
+            )
         elif block["type"] == "thinking":
-            yield _event("content_block_start", {
-                "type": "content_block_start", "index": index,
-                "content_block": {"type": "thinking", "thinking": ""}})
-            yield _event("content_block_delta", {
-                "type": "content_block_delta", "index": index,
-                "delta": {"type": "thinking_delta", "thinking": block["thinking"]}})
+            yield _event(
+                "content_block_start",
+                {
+                    "type": "content_block_start",
+                    "index": index,
+                    "content_block": {"type": "thinking", "thinking": ""},
+                },
+            )
+            yield _event(
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {"type": "thinking_delta", "thinking": block["thinking"]},
+                },
+            )
         else:  # tool_use
-            yield _event("content_block_start", {
-                "type": "content_block_start", "index": index,
-                "content_block": {"type": "tool_use", "id": block["id"],
-                                  "name": block["name"], "input": {}}})
-            yield _event("content_block_delta", {
-                "type": "content_block_delta", "index": index,
-                "delta": {"type": "input_json_delta",
-                          "partial_json": json.dumps(block["input"])}})
+            yield _event(
+                "content_block_start",
+                {
+                    "type": "content_block_start",
+                    "index": index,
+                    "content_block": {
+                        "type": "tool_use",
+                        "id": block["id"],
+                        "name": block["name"],
+                        "input": {},
+                    },
+                },
+            )
+            yield _event(
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {
+                        "type": "input_json_delta",
+                        "partial_json": json.dumps(block["input"]),
+                    },
+                },
+            )
         yield _event("content_block_stop", {"type": "content_block_stop", "index": index})
-    yield _event("message_delta", {
-        "type": "message_delta",
-        "delta": {"stop_reason": message["stop_reason"], "stop_sequence": None},
-        "usage": {"output_tokens": message["usage"]["output_tokens"]}})
+    yield _event(
+        "message_delta",
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": message["stop_reason"], "stop_sequence": None},
+            "usage": {"output_tokens": message["usage"]["output_tokens"]},
+        },
+    )
     yield _event("message_stop", {"type": "message_stop"})
 
 
 def openai_sse(resp: dict[str, Any]) -> Iterator[str]:
     """Buffered OpenAI SSE: role chunk, one content/tool_calls delta, finish."""
-    base = {"id": resp.get("id", "harness"), "object": "chat.completion.chunk",
-            "created": resp.get("created", int(time.time())), "model": resp.get("model", "")}
+    base = {
+        "id": resp.get("id", "harness"),
+        "object": "chat.completion.chunk",
+        "created": resp.get("created", int(time.time())),
+        "model": resp.get("model", ""),
+    }
     choice = resp.get("choices", [{}])[0]
     message = choice.get("message", {})
 
@@ -164,9 +232,7 @@ def openai_sse(resp: dict[str, Any]) -> Iterator[str]:
     if message.get("reasoning_content"):
         delta["reasoning_content"] = message["reasoning_content"]
     if message.get("tool_calls"):
-        delta["tool_calls"] = [
-            {"index": i, **tc} for i, tc in enumerate(message["tool_calls"])
-        ]
+        delta["tool_calls"] = [{"index": i, **tc} for i, tc in enumerate(message["tool_calls"])]
     if delta:
         yield f"data: {json.dumps({**base, 'choices': [{'index': 0, 'delta': delta, 'finish_reason': None}]})}\n\n"
     yield f"data: {json.dumps({**base, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': choice.get('finish_reason', 'stop')}]})}\n\n"

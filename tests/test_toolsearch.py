@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from local_harness.agent.loop import TOOL_DEFER_THRESHOLD, Agent
+from local_harness.agent.loop import Agent
 from local_harness.agent.tools import TOOL_SEARCH_NAME, Tool, ToolRegistry
 from local_harness.events.log import TOOL_CALL, EventLog
 from local_harness.inference.capabilities import Capabilities
@@ -38,8 +38,15 @@ _EXT = [
 
 
 def _registry(weather_value="sunny"):
-    core = [Tool(f"core_{i}", f"core builtin {i}", {"type": "object", "properties": {}},
-                 (lambda **k: "ok")) for i in range(2)]
+    core = [
+        Tool(
+            f"core_{i}",
+            f"core builtin {i}",
+            {"type": "object", "properties": {}},
+            (lambda **k: "ok"),
+        )
+        for i in range(2)
+    ]
     ext = []
     for name, desc in _EXT:
         if name == "weather_lookup":
@@ -54,12 +61,15 @@ def _registry(weather_value="sunny"):
 
 def _agent(reg, script=None):
     client = OpenAICompatClient(
-        "http://x", "test-model", transport=MockLlamaCpp(script=script).transport())
-    return Agent(client, reg, EventLog(":memory:"), capabilities=Capabilities(),
-                 base_seed=1, max_steps=6)
+        "http://x", "test-model", transport=MockLlamaCpp(script=script).transport()
+    )
+    return Agent(
+        client, reg, EventLog(":memory:"), capabilities=Capabilities(), base_seed=1, max_steps=6
+    )
 
 
 # --- registry search -------------------------------------------------------
+
 
 def test_registry_search_ranks_relevant_tools():
     reg = _registry()
@@ -80,17 +90,21 @@ def test_set_deferrable_only_keeps_known_tools():
 
 # --- schema deferral -------------------------------------------------------
 
+
 def test_large_toolset_defers_behind_tool_search():
     agent = _agent(_registry())
     names = [s["function"]["name"] for s in agent._tool_schemas()]
-    assert TOOL_SEARCH_NAME in names           # the meta-tool is offered
-    assert "core_0" in names                   # core is never deferred
-    assert "slack_send" not in names           # ext tools are deferred
+    assert TOOL_SEARCH_NAME in names  # the meta-tool is offered
+    assert "core_0" in names  # core is never deferred
+    assert "slack_send" not in names  # ext tools are deferred
     # only the meta-tool replaces the 16 deferred ones
     assert len([n for n in names if n in dict(_EXT)]) == 0
     # the count in the tool_search description reflects the deferred tools
-    desc = next(s["function"]["description"] for s in agent._tool_schemas()
-                if s["function"]["name"] == TOOL_SEARCH_NAME)
+    desc = next(
+        s["function"]["description"]
+        for s in agent._tool_schemas()
+        if s["function"]["name"] == TOOL_SEARCH_NAME
+    )
     assert "16 more tools" in desc
 
 
@@ -98,7 +112,7 @@ def test_small_toolset_loads_eagerly():
     reg = ToolRegistry([Tool(f"t{i}", f"d{i}", _STR_PARAM, lambda **k: "x") for i in range(5)])
     reg.set_deferrable([f"t{i}" for i in range(3)])
     names = [s["function"]["name"] for s in _agent(reg)._tool_schemas()]
-    assert TOOL_SEARCH_NAME not in names       # <= threshold → no deferral
+    assert TOOL_SEARCH_NAME not in names  # <= threshold → no deferral
     assert "t0" in names and "t4" in names
     assert len(reg.search("d1")) >= 0  # search still works regardless
 
@@ -110,7 +124,7 @@ def test_tool_search_promotes_matches_into_schema():
     # now slack_send's real schema is exposed again, tool_search still present for the rest
     names = [s["function"]["name"] for s in agent._tool_schemas()]
     assert "slack_send" in names
-    assert TOOL_SEARCH_NAME in names           # 15 others still deferred
+    assert TOOL_SEARCH_NAME in names  # 15 others still deferred
 
 
 def test_tool_search_no_match_message():
@@ -121,6 +135,7 @@ def test_tool_search_no_match_message():
 
 
 # --- full loop integration -------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_loop_searches_then_calls_the_promoted_tool():
@@ -136,6 +151,9 @@ async def test_loop_searches_then_calls_the_promoted_tool():
     called = [e.payload["name"] for e in agent.log.events(result.run_id, type=TOOL_CALL)]
     assert TOOL_SEARCH_NAME in called and "weather_lookup" in called
     # the promoted tool actually ran
-    weather_results = [e.payload["result"] for e in agent.log.events(result.run_id, type=TOOL_CALL)
-                       if e.payload["name"] == "weather_lookup"]
+    weather_results = [
+        e.payload["result"]
+        for e in agent.log.events(result.run_id, type=TOOL_CALL)
+        if e.payload["name"] == "weather_lookup"
+    ]
     assert weather_results and "sunny" in weather_results[0]

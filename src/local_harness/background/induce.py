@@ -44,8 +44,9 @@ def _draft_toml(name: str, keys: tuple[str, ...], samples: list[dict]) -> str:
         f'[skill]\nname = "{name}"\n'
         f'description = "DRAFT (induced from {len(samples)} successful runs) — review before use"\n'
         f'system_prompt = "Reply with only the JSON object."\n\n'
-        f"[grammar.json_schema]\ntype = \"object\"\nrequired = [{required}]\n\n"
-        + "\n\n".join(props) + "\n\n[sampling]\ntemperature = 0.2\nmax_tokens = 256\n"
+        f'[grammar.json_schema]\ntype = "object"\nrequired = [{required}]\n\n'
+        + "\n\n".join(props)
+        + "\n\n[sampling]\ntemperature = 0.2\nmax_tokens = 256\n"
     )
 
 

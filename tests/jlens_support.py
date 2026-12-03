@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 D = 16
-L = 4          # emitting layers 0..3; final readable = 3
+L = 4  # emitting layers 0..3; final readable = 3
 V = 48
 N_NEXTN = 0
 
@@ -77,19 +77,34 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self._json({"status": "ok"})
         if self.path == "/props":
-            return self._json({
-                "model_path": "/mock/toy.gguf", "model_desc": "mock toy",
-                "n_layer": m.n_layers, "n_embd": m.d, "n_vocab": m.vocab,
-                "n_ctx": 512, "chunk": 128, "l_out_ok": True,
-                "bos": 1, "eos": 2, "add_bos": False, "has_chat_template": False,
-            })
+            return self._json(
+                {
+                    "model_path": "/mock/toy.gguf",
+                    "model_desc": "mock toy",
+                    "n_layer": m.n_layers,
+                    "n_embd": m.d,
+                    "n_vocab": m.vocab,
+                    "n_ctx": 512,
+                    "chunk": 128,
+                    "l_out_ok": True,
+                    "bos": 1,
+                    "eos": 2,
+                    "add_bos": False,
+                    "has_chat_template": False,
+                }
+            )
         if self.path == "/vocab":
-            return self._json({"n_vocab": m.vocab,
-                               "pieces": [m.piece(t) for t in range(m.vocab)],
-                               "attrs": [0] * m.vocab})
+            return self._json(
+                {
+                    "n_vocab": m.vocab,
+                    "pieces": [m.piece(t) for t in range(m.vocab)],
+                    "attrs": [0] * m.vocab,
+                }
+            )
         if self.path == "/jlens/interventions":
-            return self._json({"count": len(self.__class__.live_ivs),
-                               "meta": self.__class__.live_meta})
+            return self._json(
+                {"count": len(self.__class__.live_ivs), "meta": self.__class__.live_meta}
+            )
         if self.path == "/jlens/last_completion":
             return self._json(self.__class__.last_completion or {"id": 0})
         return self._json({"error": "not found"}, 404)
@@ -187,18 +202,30 @@ class _Handler(BaseHTTPRequestHandler):
             arr = h.astype(np_dt)
             off = len(payload)
             payload += arr.tobytes()
-            act_hdr.append({"layer": l, "dtype": dtype,
-                            "shape": list(arr.shape), "offset": off,
-                            "nbytes": arr.nbytes})
+            act_hdr.append(
+                {
+                    "layer": l,
+                    "dtype": dtype,
+                    "shape": list(arr.shape),
+                    "offset": off,
+                    "nbytes": arr.nbytes,
+                }
+            )
         header = {
-            "tokens": tokens, "n_prompt": len(tokens), "n_gen": len(generated),
-            "generated": generated, "activations": act_hdr, "logits": [],
+            "tokens": tokens,
+            "n_prompt": len(tokens),
+            "n_gen": len(generated),
+            "generated": generated,
+            "activations": act_hdr,
+            "logits": [],
             "timings": {"prompt_ms": 0.1},
         }
         if n_predict:
             self.__class__.last_completion = {
                 "id": self.__class__.last_completion.get("id", 0) + 1,
-                "tokens": cur, "n_prompt": len(tokens), "n_gen": len(generated),
+                "tokens": cur,
+                "n_prompt": len(tokens),
+                "n_gen": len(generated),
                 "text": "".join(g["piece"] for g in generated),
                 "interventions_active": len(ivs),
             }
@@ -219,9 +246,16 @@ class MockSidecar:
 
     def __enter__(self):
         # fresh subclass per instance so class-level live state doesn't leak
-        handler = type("H", (_Handler,), {
-            "model": self.model, "live_ivs": [], "live_meta": {}, "last_completion": {},
-        })
+        handler = type(
+            "H",
+            (_Handler,),
+            {
+                "model": self.model,
+                "live_ivs": [],
+                "live_meta": {},
+                "last_completion": {},
+            },
+        )
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.port = self.httpd.server_address[1]
         self.url = f"http://127.0.0.1:{self.port}"
