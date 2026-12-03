@@ -1,5 +1,8 @@
-# The default test suite, with branch coverage, on every push to main and every pull request.
-# It runs the unit tests, the journey tests and the composability DAGs on the mock model.
+# Lint, then the default test suite with branch coverage, on every push to main and every pull
+# request. The lint job (ruff check and ruff format --check) runs first, and the tests only start
+# if it passes. The tests are the unit tests, the journey tests and the composability DAGs on the
+# mock model. The run fails if the lock file doesn't match pyproject.toml, or if total coverage
+# drops under fail_under in pyproject.toml.
 # Real-model runs, the pseudo-terminal and live-model journeys, and mutation testing are not
 # run here: they need a model server or much longer runs.
 name: tests
@@ -14,7 +17,24 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.5"
+
+      - name: Lint with ruff
+        run: uv run --locked --only-group dev --python 3.13 ruff check src tests
+
+      - name: Check the formatting with ruff
+        run: uv run --locked --only-group dev --python 3.13 ruff format --check src tests
+
   test:
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,14 +45,14 @@ jobs:
           version: "0.13.5"
 
       - name: Install lo and its dev dependencies
-        run: uv sync --frozen --group dev --python 3.13
+        run: uv sync --locked --group dev --python 3.13
 
       - name: Run the tests with branch coverage
         env:
           LO_DAG_REPORT: dag-results.md
         run: uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider
 
-      - name: Coverage report
+      - name: Coverage report (fails under the minimum)
         if: always()
         run: uv run --frozen --group dev coverage report
 

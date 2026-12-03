@@ -82,6 +82,8 @@ source = ["local_harness"]
 [tool.coverage.report]
 skip_empty = true
 precision = 1
+# CI fails if total coverage drops under this (the level on 3 Dec 2026, rounded down).
+fail_under = 59
 
 # Lint and format rules, checked in CI before the tests:
 #   uv run --group dev ruff check src tests && uv run --group dev ruff format --check src tests
