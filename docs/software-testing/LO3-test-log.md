@@ -143,3 +143,15 @@ of gaps in the tests. No code changes needed. Examples:
 - Longer runs, the source of the different orders. They don't yet have a stopping rule.
 - The pseudo-terminal journeys and the live-model journeys
 - Running the tests in a CI pipeline. There's no pipeline yet.
+
+## Added 3 Dec: the pseudo-terminal and live-model journeys
+
+These are the 9 tests CI leaves out, run at commit 60c5096.
+
+- The 2 pseudo-terminal journeys passed. They run the real `lo tui` in a real terminal, on the mock
+- 5 of the 7 live-model journeys passed on Qwen3.6-35B through Unsloth Studio: plan, approve and
+  build; permission allow and deny; a custom command; and interrupting a reply
+- The other 2 failed on the same step. Asked to concatenate BAN and ANA, the model answered BANAANA
+  both times, so the BANANA marker never showed. lo's event log shows both turns finishing
+  normally, so the model got it wrong, not lo. The test can't tell those apart, which is a
+  weakness in it
