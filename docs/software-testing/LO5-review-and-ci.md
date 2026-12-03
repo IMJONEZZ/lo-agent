@@ -134,7 +134,7 @@ cover what's built and what I'd add to it.
   - make the tests a required check on main, so a failed run blocks a merge
   - a weekly run of a random sample of mutants because mutation testing is too slow for every push
   - the real-model DAGs and replay before each release, on a self-hosted runner with a GPU (this is
-    impossible right now because GitHub's runners have no GPU and I'm not dedicating one of my
+    impossible right now because GitHub's free runners have no GPU and I'm not dedicating one of my
     research servers to this).
   - A job that installs the J-Lens packages so the tests stop being skipped (also impossible, the
     packages require a GPU)
