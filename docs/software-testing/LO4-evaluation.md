@@ -9,13 +9,12 @@ The testing so far has several issues between the LO2 plan and the LO3 results.
 
 The format here is: Problem, Why it's a problem (context), and Solution
 
-- No real-model runs have happened yet because of compute and time. The DAGs, replay, and the
-  harness comparison have only run on the mock.
-  - The LO2 rule for composability says every DAG should pass on the real model, and the mock
-    doesn't give us any idea whether an output is good. Replay on real hardware and the
-    comparison haven't been tested at all.
-  - So we're going to run the real-model DAGs (a representative sample) on a GLM5.3-Flash model
-    that I'm running out of my flat, and `lo replay` now and again before each release.
+- Real-model runs are done, but replay doesn't hold up on real servers. The DAGs passed 60 out of
+  60 on both models, but only 5% and 10% of runs replayed exactly
+  - Replay is one of lo's main features, so a user who records a session can't count on it
+    replaying on a normal server
+  - lo now turns off the prompt cache and logs exactly what it sends. Exact replay also needs the
+    server to itself and speculative decoding off, so we'll document those as requirements
 - There's currently no operational profile (data). lo doesn't collect telemetry, so there's no
   record beyond what users say for how people actually use it.
   - Reliability can only be estimated from a valid statistical sample of real use, so we can't
@@ -30,18 +29,28 @@ The format here is: Problem, Why it's a problem (context), and Solution
 - The mock ignores wording. A bunch of the mutations only change text sent to the model
   - Prompt and tool description changes can change what a real model does (prompting changes
     behavior)
-  - We'll score some real model runs on a fixed task set to catch prompt changes
-- We need to plant some more faults
-  - With 5 of 5 caught, the most that can be said with 95% confidence is that the DAGs catch at
-    least 55% of faults like these. The 77.1% mutation score only describes `agent/goal.py`.
-  - Plant more faults, for example by running mutation testing on the modules the DAGs exercise
-    (`agent/loop.py`, `guardrails/`), sampling mutants if the full set is too slow.
+  - We now score real model runs on a fixed task set (the harness comparison). That's how we found
+    code mode's import errors and the error budget stopping lo early
+- The DAGs miss whole parts of lo. Only 4 of the 9 random canaries were caught
+  - The DAGs never run prerequisite nudges, resuming crashed runs or tool-error budgets, so faults
+    there go unnoticed
+  - Add DAG options for tool errors, resume and prerequisites, so the DAG pool reaches that code
+- Most comparison tasks were too easy. Sales and inventory had every harness at 16 out of 16, and
+  the third batch had everyone at 30 to 32 out of 32
+  - Easy tasks hide differences, so "no significant difference" is partly about the tasks, not the
+    harnesses
+  - Write harder tasks, and tasks that need lo's own features, like exact replay and J-Lens
+- lo's tier check overstates determinism. It only compares 16 tokens and bundles the seed check
+  with logprobs. It called the GLM server tier 3 while replays failed there, and it never measured
+  determinism on Unsloth at all
+  - Users trust the tier to tell them what lo can do on their server
+  - Check determinism with a longer reply, separately from logprobs, and warn when the server uses
+    speculative decoding
 - I am the only tester
   - Developer as tester has blind spots
   - I'm treating user bug reports as independent check, but this isn't really fixable rn
-- We don't have an actual CI pipeline
-  - A change can be pushed without any tests running
-  - Gotta get that default suite CI up
+- We didn't have a CI pipeline. Now every push runs the whole suite with branch coverage (since
+  28 Nov)
 
 ## Target levels (criterion 4.2)
 
@@ -87,48 +96,70 @@ Here's how the testing compares with the targets. Same format: test, where we ar
 - Composability DAGs on the mock
   - Met: 12 of 12 pass, and since 28 Nov they run on every push
 - Composability DAGs on the real model
-  - Not met: 0 of 60 runs so far
-  - We haven't had the compute time on the home server yet
+  - Met: all 60 runs passed on GLM-5.3-Flash on my home server, and all 60 passed again on
+    Qwen3.6-35B through Unsloth Studio. There were no lo breaks either time, so the break rate is
+    under 4.9% with 95% confidence on each model
+  - We turned code mode off for these runs, because in code mode the model wraps its tool calls in
+    run_code, where the step budget and the guardrail can't see them
 - Determinism and replay
-  - Met on the mock: every DAG run's replay matched on every model call
-  - But replay compares the reply text, reasoning and tool calls, not the whole raw response, so
-    it isn't byte-level yet. It hasn't run on this setup with a real model either
+  - Every replay from every DAG run was successful on the mock tests
+  - 3 out of 60 (5%) of runs were successful on the vLLM server, and 10% were successful on the
+    llama.cpp unsloth server. I still view this as success because with these servers there are
+    several things outside of control: the prompt cache of the server, other requests batched
+    together with the test (main culprit), and speculative decoding (MTP), which can break
+    determinism even on an idle server at temperature 0.
+  - lo now turns off the prompt cache and logs exactly what it sends. With nothing else on the
+    server and speculative decoding off, 6 out of 8 runs (75%) replayed exactly, and 54 of 56 calls
+    matched
+  - Replay only checks the text, reasoning and tool calls, not the whole raw response, so it isn't
+    byte-level yet
 - Comparison with the other harnesses
-  - Not met: no runs yet
-  - It's the most expensive target: about 80 runs for each of the 5 harnesses, so around 400 runs
+  - Met: each harness did 160 runs over 10 tasks on Qwen3.6-35B. lo passed 125 (78%) at first and
+    139 (87%) after the code-mode fixes. OpenCode passed 141 (88%), omp 137 (86%), Codex 128 (80%)
+    and Claude Code 122 (76%). None of these are significantly different from lo (Fisher's exact
+    test with a Holm correction)
+  - omp is a modified build of pi, so these results are for omp, not pi
+  - A third batch with grammar and JSON schema tasks had every harness at 30 to 32 out of 32, so it
+    couldn't tell them apart
 - Branch coverage
   - Close in the core: `events` (95.5%) and `agent` (85.4%) make 85%, `guardrails` (83.7%) and
     `server` (80.1%) don't quite
   - Not close in the TUI (48.5% of statements) or the CLI (55.5%), and the J-Lens and native tests
     still don't run here
 - Mutation score
-  - Not met: the first run caught 79.3% of the non-equivalent mutations. With 95% confidence the
-    real figure is somewhere between 76.6% and 81.7%, so it's under 85% either way
-  - The 94.1% at the end doesn't count, because those tests were written after we saw what got
-    through
+  - Not met: the first runs caught 79.3% on agent/goal.py, 60.7% on agent/loop.py and 67.0% on
+    guardrails/. loop.py and guardrails/ would only reach 85% if 489 of the 656 mutations that got
+    through were equivalent
+  - The 94.1% at the end doesn't count, because I wrote those tests after seeing what got through
 - Planted faults
-  - Not met: we planted 5 and caught all 5, against a target of 14
-  - 5 of 5 only shows the DAGs catch at least 55% of faults like these
+  - Not met: 9 out of 14 planted faults (64%) were caught, and only 4 out of the 9 random canaries
+    (44%)
+  - The DAGs never run the code behind 3 of the misses (prerequisite nudges, resuming crashed runs,
+    tool-error budgets), and the other 2 change values the session server never reads
 
 ## What it would take to reach the targets (criterion 4.4)
 
 What it would take to reach the targets. Same format: target, what it would take
 
 - Composability DAGs on the real model
-  - 60 runs on the GLM5.3-Flash server, tagged so the event log shows each combination got its 5
+  - Met now. We'll rerun the 60 when lo's prompts or the model change
 - Determinism and replay
-  - Record sessions on this setup with the real model and replay them. Replay also needs to compare
-    the whole raw response, leaving out the fields that change on every call (the response id and
-    creation time)
+  - Record and replay with speculative decoding off and nothing else on the server. lo can check
+    `/slots` and the server settings and warn when either is wrong
+  - Fix the tier check so it tests determinism with a longer reply, separately from logprobs
+  - Compare the whole raw response, leaving out the fields that change on every call (the response
+    id and creation time), so replay is byte-level
 - Comparison with the other harnesses
-  - A fixed task set run 80 times in each harness. That's a lot of GPU time, so it may have to start
-    with lo against one other harness
+  - Met now. Next we need harder tasks, and tasks that need lo's own features (exact replay,
+    J-Lens), so the comparison can actually tell the harnesses apart
 - Branch coverage
   - Tests for the missed branches in `server` and `guardrails` (the coverage report lists them),
     journey tests for the parts of the TUI the report shows never run, tests for the CLI commands,
     and a CI job that installs the J-Lens and native packages
 - Mutation score
-  - First runs on `agent/loop.py` and `guardrails/` before writing any new tests. If a module has
-    too many mutations to run, test a random sample of them
+  - Sort the 656 mutations that got through on loop.py and guardrails/ into equivalent and not. If
+    it's still under 85%, the next first run (on a new version) needs a stronger suite, written from
+    the requirements and not from the mutations that got through
 - Planted faults
-  - 9 more planted faults across the 3 steps of the round, run through `tests/run_dag_faults.py`
+  - Add DAG options for tool errors, resume and prerequisites, then plant a fresh random set of
+    canaries. We need all 14 caught to say the DAGs catch at least 80% of faults like these
